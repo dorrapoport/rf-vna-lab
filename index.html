@@ -2160,7 +2160,8 @@
       ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
       ctx.lineWidth = 1;
       ctx.fillStyle = '#8e8e96';
-      ctx.font = '10px "JetBrains Mono", monospace';
+      const numFont = getComputedStyle(document.documentElement).getPropertyValue('--f-num');
+      ctx.font = '10px ' + numFont;
 
       [0, 0.5, 1.0].forEach((val) => {
         const y = padT + (1 - val) * plotH;
@@ -2171,16 +2172,34 @@
         ctx.fillText(val.toFixed(1), padL - 5, y + 3);
       });
 
+      // Frequency labels with a real subscript 0 (the Unicode ₀ glyph renders small and misaligned in
+      // most monospace fonts). The end labels align to the plot edges so they are never cut off.
+      const fLabel = (prefix, x, align) => {
+        ctx.font = '10px ' + numFont;
+        const main = prefix + 'f';
+        const mw = ctx.measureText(main).width;
+        ctx.font = '7.5px ' + numFont;
+        const sw = ctx.measureText('0').width;
+        const total = mw + sw;
+        const x0 = align === 'start' ? x : align === 'end' ? x - total : x - total / 2;
+        ctx.textAlign = 'left';
+        ctx.font = '10px ' + numFont;
+        ctx.fillText(main, x0, h - 7);
+        ctx.font = '7.5px ' + numFont;
+        ctx.fillText('0', x0 + mw, h - 4.5);
+      };
       [0.5, 1.0, 1.5].forEach((f) => {
         const x = padL + ((f - 0.5) / 1.0) * plotW;
         ctx.beginPath();
         ctx.moveTo(x, padT); ctx.lineTo(x, h - padB);
         ctx.stroke();
-        ctx.textAlign = 'center';
-        ctx.fillText(f === 1 ? 'f₀' : f.toFixed(1) + 'f₀', x, h - 7);
+        fLabel(f === 1 ? '' : f.toFixed(1), x, f === 0.5 ? 'start' : f === 1.5 ? 'end' : 'center');
       });
+      ctx.font = '10px ' + numFont;
 
-      const N = 100;
+      // About one sample per pixel, so sharp resonances stay smooth instead of breaking into corners
+      const N = Math.max(100, Math.min(600, Math.round(plotW)));
+      ctx.lineJoin = 'round';
 
       // Mission 3 Solvable Preset: Overlay Sol A & Sol B curves for direct comparison!
       if (state.mission === 3 && state.m3.preset === 'solvable' && Math.abs(state.m3.d - 0.125) < 0.005) {
