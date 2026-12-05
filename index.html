@@ -421,7 +421,7 @@
         <div class="flex gap-4 px-3.5 py-3"><dt class="w-20 shrink-0 font-medium text-white">בקרים</dt><dd class="text-slate-400">צבע הסליידר הוא צבע הקטע שהוא מצייר.</dd></div>
         <div class="flex gap-4 px-3.5 py-3"><dt class="w-20 shrink-0 font-medium text-white">הקו</dt><dd class="text-slate-400">פולסים יוצאים מהמשדר. מה שחוזר הוא ההחזרה. בתיאום ההד נעלם והאנטנה קורנת.</dd></div>
         <div class="flex gap-4 px-3.5 py-3"><dt class="w-20 shrink-0 font-medium text-white">צליל</dt><dd class="text-slate-400">החזרה נשמעת כרעש והד. בתיאום השידור צלול.</dd></div>
-        <div class="flex gap-4 px-3.5 py-3"><dt class="w-20 shrink-0 font-medium text-white">תקועים?</dt><dd class="text-slate-400">"הראו לי" פותר צעד אחר צעד. משימה נספרת רק כשאתם פותרים לבד.</dd></div>
+        <div class="flex gap-4 px-3.5 py-3"><dt class="w-20 shrink-0 font-medium text-white">תקועים?</dt><dd class="text-slate-400">"הראו לי" פותר צעד אחר צעד, וגם הוא מסיים את המשימה.</dd></div>
       </dl>
 
       <div class="flex flex-wrap items-center justify-end gap-2.5">
@@ -2369,8 +2369,8 @@
         };
         const btnA = document.getElementById('m3_solA');
         const btnB = document.getElementById('m3_solB');
-        if (btnA) btnA.onclick = () => { state.userDriven = false; startTween(3, { d: 0.125, l1: 0.232, l2: 0.100 }); };
-        if (btnB) btnB.onclick = () => { state.userDriven = false; startTween(3, { d: 0.125, l1: 0.396, l2: 0.454 }); };
+        if (btnA) btnA.onclick = () => { state.userDriven = true; startTween(3, { d: 0.125, l1: 0.232, l2: 0.100 }); };
+        if (btnB) btnB.onclick = () => { state.userDriven = true; startTween(3, { d: 0.125, l1: 0.396, l2: 0.454 }); };
         bindSlider('m3_d', (v) => { state.m3.d = v; });
         bindSlider('m3_l1', (v) => { state.m3.l1 = v; });
         bindSlider('m3_l2', (v) => { state.m3.l2 = v; });
@@ -2767,6 +2767,7 @@
       const steps = missionMeta[state.mission].steps;
       if (state.guidedStep >= steps.length - 1) {
         state.guidedActive = false;
+        markMissionCompleted(state.mission); // finishing the walkthrough completes the mission
         document.getElementById('guidedBox').classList.add('hidden');
       } else {
         showGuidedStep(state.guidedStep + 1);
@@ -3226,9 +3227,9 @@
       });
     }
 
-    // Put a candidate on the circuit (a ready-made answer does not count as solving the mission)
+    // Put a candidate on the circuit; once it lands on the match the mission counts
     function loadCandidate(c) {
-      state.userDriven = false;
+      state.userDriven = true;
       const key = 'm' + state.mission;
       if (c.p.stubType && state[key].stubType !== c.p.stubType) { state[key].stubType = c.p.stubType; buildControlsPanel(); }
       state.freqRatio = 1;
