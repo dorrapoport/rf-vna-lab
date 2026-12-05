@@ -270,20 +270,26 @@
     .ro-tile.lit { background: rgba(48, 209, 88, 0.14); box-shadow: inset 0 0 24px -6px rgba(48, 209, 88, 0.55); }
     .mission-title { font-size: 22px; font-weight: 700; letter-spacing: -0.025em; color: var(--label); line-height: 1.2; }
 
-    /* ---------- Real-world card ---------- */
-    .pbar { display: flex; height: 10px; border-radius: 999px; overflow: hidden; background: var(--fill); }
-    .pbar > span { height: 100%; transition: width 420ms var(--ease-out); }
-    .pw-load { background: linear-gradient(90deg, #30d158, #5be37d); }
-    .pw-heat { background: linear-gradient(90deg, #ff9f0a, #ff6961); }
-    .pw-refl { background: var(--t-load); }
-    .pleg { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; font-size: 11.5px; color: var(--label-2); }
-    .pleg span { display: inline-flex; align-items: center; gap: 6px; }
-    .pleg i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
-    .pleg b { color: var(--label); font-weight: 600; }
-    .drone-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; border-radius: 14px; overflow: hidden; background: var(--hairline); }
-    .drone-stats > div { background: rgba(0, 0, 0, 0.35); padding: 7px 6px; text-align: center; }
-    .drone-stats dt { font-size: 10.5px; color: var(--label-3); }
-    .drone-stats dd { font-size: 14px; font-weight: 600; color: var(--label); transition: color 300ms ease; }
+    /* ---------- Solution comparison ---------- */
+    .cand { border-radius: 16px; padding: 10px 12px; background: rgba(0, 0, 0, 0.3); border: 1px solid var(--hairline); transition: border-color 300ms ease, background-color 300ms ease, box-shadow 300ms ease; }
+    .cand.win { border-color: rgba(48, 209, 88, 0.55); background: rgba(48, 209, 88, 0.07); box-shadow: 0 0 0 1px rgba(48, 209, 88, 0.15), 0 10px 30px -12px rgba(48, 209, 88, 0.45); }
+    .cand.mine { border-style: dashed; }
+    .cand-head { display: flex; align-items: center; gap: 8px; }
+    .cand-tag { flex: none; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 999px; display: inline-grid; place-items: center; font-size: 11.5px; font-weight: 700; background: rgba(255, 255, 255, 0.1); color: var(--label); }
+    .cand.win .cand-tag { background: var(--ok); color: #000; }
+    .cand-params { flex: 1; min-width: 0; font-size: 13px; color: var(--label); overflow-x: auto; scrollbar-width: none; }
+    .cand-params::-webkit-scrollbar { display: none; }
+    .cand-load { min-height: 28px !important; padding: 0 12px !important; font-size: 12px !important; flex: none; }
+    .cand-badge { font-size: 10.5px; font-weight: 600; color: var(--ok); white-space: nowrap; }
+    .cand-metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-top: 8px; }
+    .cand-metrics > div { display: flex; flex-direction: column; gap: 1px; }
+    .cand-metrics span { font-size: 10.5px; color: var(--label-3); }
+    .cand-metrics b { font-size: 13px; font-weight: 600; color: #d1d1d6; }
+    .cand-metrics b.best { color: var(--ok); }
+    .cand-note { margin-top: 6px; font-size: 12px; line-height: 1.55; color: var(--label-2); }
+    .cmp-verdict { font-size: 13px; line-height: 1.7; color: #d1d1d6; border-top: 1px solid var(--hairline); padding-top: 10px; }
+    .cmp-verdict b { color: var(--label); }
+
     /* Tailwind leftovers in dynamic panels, mapped to the glass palette */
     .bg-\[\#1c1d21\] { background: rgba(120, 120, 128, 0.16) !important; }
     input[type="number"] { border-radius: 12px !important; }
@@ -389,7 +395,7 @@
 
       <div class="flex flex-col gap-3 text-[15px] text-slate-300 leading-relaxed">
         <p>אחרי חודשים של ראיונות התקבלתם למשרת סטודנט בצוות ה-RF של Orion. זה השבוע הראשון, וראש הצוות כבר נכנס למעבדה עם המשימה האמיתית הראשונה שלכם.</p>
-        <p class="text-white">רחפן ה-FPV של החברה משדר וידאו ב-<span class="mono">5.8 GHz</span>, אבל ההחזרות מחממות את המשדר והתמונה נקטעת אחרי כמה מאות מטרים. הדמו להנהלה קרוב. תקנו את התיאום, ותראו את הרחפן מגיע רחוק.</p>
+        <p class="text-white">שידור הניסוי של החברה משובש מהחזרות, והדמו להנהלה קרוב. תקנו אותו כמו מהנדסי RF: מצאו את כל הפתרונות, ובחרו את המתאים למוצר.</p>
       </div>
 
       <div class="rounded-2xl bg-white/[0.03] border border-white/[0.07] p-4">
@@ -773,32 +779,26 @@
       <!-- Controls (built per mission) -->
       <div id="controlsPanel" class="vna-panel rounded-2xl p-5 flex flex-col gap-5"></div>
 
-      <!-- Live: the company's FPV drone, whose video link depends on the match -->
-      <div id="realCard" class="vna-panel rounded-2xl p-4 flex flex-col gap-3">
-        <div class="flex items-center justify-between gap-2 px-1">
-          <span class="eyebrow">הרחפן בשטח</span>
-          <span class="text-[11px] text-slate-500">שידור וידאו חי · <span class="mono">5.8 GHz · 1 W</span></span>
+      <!-- Engineering choice: every mission has several valid solutions; the requirement decides -->
+      <div id="realCard" class="vna-panel rounded-2xl p-5 flex flex-col gap-3.5">
+        <div class="flex items-center justify-between gap-2">
+          <span class="eyebrow">בחירת פתרון</span>
+          <span class="text-[11px] text-slate-500">מחושב מהמודל, בזמן אמת</span>
         </div>
-        <div class="vna-screen rounded-xl relative overflow-hidden h-[250px]">
-          <canvas id="droneCanvas" class="w-full h-full block" role="img" aria-label="רחפן FPV שמשדר וידאו לתחנת קרקע. הטווח ואיכות התמונה תלויים בתיאום."></canvas>
-        </div>
-        <dl class="drone-stats">
-          <div><dt>טווח</dt><dd id="dRange" class="mono">0.0 km</dd></div>
-          <div><dt>מרחק</dt><dd id="dDist" class="mono">0.0 km</dd></div>
-          <div><dt>תמונה</dt><dd id="dVideo">נקייה</dd></div>
-          <div><dt>חום המשדר</dt><dd id="dTemp" class="mono">38°C</dd></div>
-        </dl>
-        <p id="droneNote" class="text-[13px] text-slate-300 leading-relaxed px-1"></p>
-        <div class="px-1">
-          <div class="pbar" role="img" aria-label="חלוקת ההספק של המשדר">
-            <span id="pwLoad" class="pw-load"></span><span id="pwHeat" class="pw-heat"></span><span id="pwRefl" class="pw-refl"></span>
-          </div>
-          <div class="pleg">
-            <span><i class="pw-load"></i>יוצא מהאנטנה <b id="pwLoadV" class="mono"></b></span>
-            <span><i class="pw-heat"></i>חום בכבל <b id="pwHeatV" class="mono"></b></span>
-            <span><i class="pw-refl"></i>חוזר למשדר <b id="pwReflV" class="mono"></b></span>
+        <p class="text-[16px] font-semibold text-white leading-snug tracking-tight">יש יותר מפתרון אחד. מה הייתם בונים?</p>
+        <div class="flex flex-col gap-1.5">
+          <span class="text-[12px] text-slate-400">מה הכי חשוב במוצר?</span>
+          <div id="prioSeg" class="seg seg-sm" role="radiogroup" aria-label="מה הכי חשוב במוצר">
+            <span class="seg-thumb" aria-hidden="true"></span>
+            <button role="radio" data-p="bw" class="active">רוחב סרט</button>
+            <button role="radio" data-p="tol">עמידות</button>
+            <button role="radio" data-p="size">גודל</button>
+            <button role="radio" data-p="cost">עלות</button>
           </div>
         </div>
+        <p id="prioWhy" class="text-[12.5px] text-slate-400 leading-relaxed"></p>
+        <div id="cmpList" class="flex flex-col gap-2" aria-live="polite"></div>
+        <p id="cmpVerdict" class="cmp-verdict"></p>
       </div>
     </aside>
 
@@ -2320,7 +2320,7 @@
             <div class="bg-[#1c1d21] py-2"><dt class="text-slate-500">קו 3</dt><dd class=\"text-slate-200\">${tex('25\\,\\Omega')}</dd></div>
             <div class="bg-[#1c1d21] py-2"><dt class="text-slate-500">עומס</dt><dd style=\"color:var(--t-load)\">${tex('50+j25\\,\\Omega')}</dd></div>
           </dl>
-          ${sliderHTML('m1_l3', 'אורך ' + tex('l_3'), state.m1.l3, 0, 0.25, 0.001, 'λ', 't1')}
+          ${sliderHTML('m1_l3', 'אורך ' + tex('l_3'), state.m1.l3, 0, 0.5, 0.001, 'λ', 't1')}
           ${sliderHTML('m1_Z02', 'עכבת שנאי ' + tex('Z_{02}'), state.m1.Z02, 20, 140, 0.1, 'Ω', 't2')}
         `;
         bindSlider('m1_l3', (v) => { state.m1.l3 = v; });
@@ -2513,9 +2513,8 @@
       return '<span class="mono">' + escHTML(src) + '</span>';
     }
     // Text with `TeX` marks: plain parts escaped, formula parts typeset
-    function rich(el, text) {
-      el.innerHTML = text.split('`').map((part, i) => (i % 2 ? tex(part) : escHTML(part))).join('');
-    }
+    const richHTML = (text) => text.split('`').map((part, i) => (i % 2 ? tex(part) : escHTML(part))).join('');
+    function rich(el, text) { el.innerHTML = richHTML(text); }
 
     function selectMission(num) {
       state.mission = num;
@@ -2535,7 +2534,7 @@
       setChartMode(num === 2 || num === 3);
       buildControlsPanel();
       placeThumb(document.getElementById('missionRail'));
-      realSig = '';
+      cmpSig = '';
       ['missionCard', 'controlsPanel', 'realCard'].forEach((id, i) => {
         const el = document.getElementById(id);
         el.style.animationDelay = `${i * 70}ms`;
@@ -3024,229 +3023,241 @@
     }
 
     // =========================================================================
-    // 8. LIVE SCENE: AN FPV DRONE WHOSE VIDEO LINK DEPENDS ON THE MATCH
+    // 8. ENGINEERING CHOICE: COMPARE THE VALID SOLUTIONS OF EACH MISSION
     // =========================================================================
-    // Free-space link: received power ∝ P_radiated / d², so the range scales with √P.
-    const LINK = { rFull: 5.0, dMin: 0.35, dMax: 4.2, period: 16 };   // km at 1 W, flight path, s
-    const drone = { t: 0, temp: 38, prevX: 0, tilt: 0, noiseImg: null, noiseCtx: null, lastStats: 0, waves: [], waveClock: 0 };
-    function droneLink(res) {
-      const refl = Math.min(1, res.gMag * res.gMag);
-      const load = Math.max(0, Math.min(1, res.eff / 100));
-      const heat = Math.max(0, 1 - refl - load);
-      return { refl, load, heat, range: LINK.rFull * Math.sqrt(load) };
-    }
-    const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+    // Every metric comes from evaluateCircuit, the same model that draws the chart.
+    const SPEC = { gBW: 0.2, tolLine: 0.03, tolPart: 0.05 };   // bandwidth at VSWR ≤ 1.5; ±3% copper, ±5% SMD
+    const DESIGN_KEYS = { 1: ['l3', 'Z02'], 2: ['d', 'l'], 3: ['d', 'l1', 'l2'], 4: ['bp', 'xs'] };
+    let priority = 'bw';
+    const PRIO = {
+      bw: { name: 'רוחב סרט', why: 'למשל מודול Wi-Fi שצריך לכסות את כל 2.40–2.48 GHz. רוחב הסרט כאן הוא תחום התדרים שבו VSWR ≤ 1.5.' },
+      tol: { name: 'עמידות', why: 'ייצור המוני: בכל לוח החומר, החריטה והרכיבים סוטים בכמה אחוזים. בודקים את ה-|Γ| במקרה הגרוע.' },
+      size: { name: 'גודל', why: 'רחפן, שעון או טלפון: כל מילימטר של נחושת על הלוח יקר.' },
+      cost: { name: 'עלות', why: 'מוצר זול בכמויות: ויה לאדמה, סליל או מסלול חריג מוסיפים עלות ושלבי ייצור.' },
+    };
 
-    function drawDrone(ctx, x, y, tilt, t, hot, still) {
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.rotate(tilt);
-      if (hot > 0.02) { // the transmitter heats up with reflected power
-        const g = ctx.createRadialGradient(0, 4, 1, 0, 4, 26);
-        g.addColorStop(0, `rgba(255, 90, 60, ${0.75 * hot})`);
-        g.addColorStop(1, 'rgba(255, 90, 60, 0)');
-        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 4, 26, 0, Math.PI * 2); ctx.fill();
+    // The valid solutions of the current mission (computed for the current load where needed)
+    function candidates() {
+      const m = state.mission;
+      if (m === 1) return [
+        { tag: 'A', p: { l3: 0.037, Z02: 70.1 }, tx: 'l_3 = 0.037\\lambda,\\; Z_{02} = 70.1\\,\\Omega', note: 'עוצר ב-`r_{\\max}`: קטע קצר ומסלול צר של `70\\,\\Omega`.' },
+        { tag: 'B', p: { l3: 0.287, Z02: 26.8 }, tx: 'l_3 = 0.287\\lambda,\\; Z_{02} = 26.8\\,\\Omega', note: 'ממשיך עוד `\\lambda/4` עד `r_{\\min}`: מסלול רחב של `27\\,\\Omega` שתופס שטח.' },
+      ];
+      if (m === 2) return [
+        { tag: 'A', p: { d: 0.1105, l: 0.095, stubType: 'short' }, tx: 'd = 0.110\\lambda,\\; l = 0.095\\lambda', sub: 'מקוצר', note: 'הקצר ביותר, אבל הגדם המקוצר דורש ויה לאדמה.' },
+        { tag: 'B', p: { d: 0.1105, l: 0.345, stubType: 'open' }, tx: 'd = 0.110\\lambda,\\; l = 0.345\\lambda', sub: 'פתוח', note: 'בלי ויה, אבל הגדם ארוך פי 3.6.' },
+        { tag: 'C', p: { d: 0.2595, l: 0.405, stubType: 'short' }, tx: 'd = 0.260\\lambda,\\; l = 0.405\\lambda', sub: 'מקוצר', note: 'רחוק מהעומס וגדם ארוך, ועדיין צריך ויה.' },
+        { tag: 'D', p: { d: 0.2595, l: 0.155, stubType: 'open' }, tx: 'd = 0.260\\lambda,\\; l = 0.155\\lambda', sub: 'פתוח', note: 'בלי ויה וגדם קצר, אבל רחוק יותר מהעומס.' },
+      ];
+      if (m === 3) {
+        if (state.m3.preset === 'solvable') return [
+          { tag: 'A', p: { d: 0.125, l1: 0.232, l2: 0.100 }, tx: 'l_1 = 0.232\\lambda,\\; l_2 = 0.100\\lambda', note: 'גדמים קצרים.' },
+          { tag: 'B', p: { d: 0.125, l1: 0.396, l2: 0.454 }, tx: 'l_1 = 0.396\\lambda,\\; l_2 = 0.454\\lambda', note: 'גדמים ארוכים, כמעט חצי אורך גל.' },
+        ];
+        return [ // the forbidden load needs d = 0.08λ
+          { tag: 'A', p: { d: 0.08, l1: 0.069, l2: 0.387 }, tx: 'd = 0.08\\lambda,\\; l_1 = 0.069\\lambda,\\; l_2 = 0.387\\lambda', note: 'גדם ראשון קצר מאוד.' },
+          { tag: 'B', p: { d: 0.08, l1: 0.419, l2: 0.439 }, tx: 'd = 0.08\\lambda,\\; l_1 = 0.419\\lambda,\\; l_2 = 0.439\\lambda', note: 'שני גדמים ארוכים.' },
+        ];
       }
-      ctx.strokeStyle = '#d1d1d6'; ctx.lineWidth = 2; ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.moveTo(-17, -3); ctx.lineTo(17, -3); ctx.stroke();            // arms
-      ctx.fillStyle = '#f5f5f7';
-      ctx.beginPath(); ctx.roundRect(-9, -6, 18, 8, 3); ctx.fill();                       // body
-      ctx.fillStyle = '#2c2c2e'; ctx.beginPath(); ctx.arc(7, -2, 2, 0, Math.PI * 2); ctx.fill(); // camera
-      [-17, 17].forEach((px) => {                                                          // rotors
-        const spin = still ? 1 : Math.abs(Math.sin(t * 40 + px));
-        ctx.strokeStyle = `rgba(245, 245, 247, ${0.35 + 0.4 * spin})`;
-        ctx.lineWidth = 1.5;
-        ctx.beginPath(); ctx.ellipse(px, -6, 9 * (0.4 + 0.6 * spin), 1.6, 0, 0, Math.PI * 2); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(px, -3); ctx.lineTo(px, -6); ctx.stroke();
+      // Mission 4: shunt element at the load, then series. Solved for whatever load is on the chart.
+      if (state.m4.lossy) return null;
+      const y = C.inv(C.scale(C.c(state.m4.RL, state.m4.XL), 1 / state.m4.Z0));
+      if (y.re > 1 || y.re < 1e-3) return null;
+      return [1, -1].map((sg) => {
+        const B = sg * Math.sqrt(y.re - y.re * y.re);
+        const bp = B - y.im, xs = B / y.re;
+        const parts = `${bp >= 0 ? 'קבל' : 'סליל'} במקביל, ${xs >= 0 ? 'סליל' : 'קבל'} בטור`;
+        return { p: { bp: +bp.toFixed(3), xs: +xs.toFixed(3) }, tx: `b_p = ${bp.toFixed(2)},\\; x_s = ${xs.toFixed(2)}`, note: parts + '.' };
+      }).sort((a, b) => a.p.xs - b.p.xs).map((c, i) => ({ ...c, tag: 'AB'[i] }));
+    }
+
+    function costOf(p) {           // manufacturing features, 1 (plain) to 3
+      const m = state.mission;
+      if (m === 1) return p.Z02 < 40 ? 2 : 1;                          // a wide, low-impedance trace
+      if (m === 2) return p.stubType === 'short' ? 2 : 1;              // a via to ground
+      if (m === 3) return 1;
+      return 1 + (p.bp < 0 ? 1 : 0) + (p.xs > 0 ? 1 : 0);              // each inductor
+    }
+    function lengthOf(p) {         // total electrical length of copper, in λ
+      const m = state.mission;
+      if (m === 1) return p.l3 + 0.25;
+      if (m === 2) return p.d + p.l;
+      if (m === 3) return p.d + p.l1 + p.l2;
+      return 0;
+    }
+    // Evaluate |Γ_in| for a parameter set without disturbing the live circuit
+    function gammaWith(p, fr = 1) {
+      const key = 'm' + state.mission;
+      const saved = { ...state[key] };
+      Object.assign(state[key], p);
+      const g = evaluateCircuit(fr).gMag;
+      Object.assign(state[key], saved);
+      return g;
+    }
+    function metrics(p) {
+      const g0 = gammaWith(p, 1);
+      // Bandwidth: contiguous span around f0 with |Γ| ≤ 0.2
+      let lo = 1, hi = 1;
+      if (g0 <= SPEC.gBW) {
+        while (lo > 0.5 && gammaWith(p, lo - 0.002) <= SPEC.gBW) lo -= 0.002;
+        while (hi < 1.5 && gammaWith(p, hi + 0.002) <= SPEC.gBW) hi += 0.002;
+      }
+      // Tolerance: every corner of ±3% (copper) or ±5% (parts)
+      const keys = DESIGN_KEYS[state.mission];
+      const tol = state.mission === 4 ? SPEC.tolPart : SPEC.tolLine;
+      let worst = 0;
+      for (let mask = 0; mask < 1 << keys.length; mask++) {
+        const q = { ...p };
+        keys.forEach((k, i) => { q[k] = p[k] * (1 + (mask >> i & 1 ? tol : -tol)); });
+        worst = Math.max(worst, gammaWith(q, 1));
+      }
+      return { g0, bw: (hi - lo) * 100, worst, len: lengthOf(p), cost: costOf(p) };
+    }
+    const fmtBW = (v) => (v >= 99.5 ? '> 99%' : `${v.toFixed(1)}%`);
+    const costDots = (c) => '●'.repeat(c) + '○'.repeat(3 - c);
+
+    function pickWinner(list) {
+      const score = (c) => {
+        const M = c.M;
+        const primary = priority === 'bw' ? -M.bw : priority === 'tol' ? M.worst : priority === 'size' ? M.len : M.cost;
+        return [primary, -M.bw, M.worst];
+      };
+      return list.slice().sort((a, b) => {
+        const A = score(a), B = score(b);
+        for (let i = 0; i < A.length; i++) if (Math.abs(A[i] - B[i]) > 1e-6) return A[i] - B[i];
+        return 0;
+      })[0];
+    }
+
+    // What the winner buys, and what it pays for it
+    function verdictText(win, list) {
+      const others = list.filter((c) => c !== win);
+      if (!others.length) return '';
+      const nb = (t) => `<span class="mono">${t}</span>`;
+      const runner = others[0];
+      const buys = {
+        bw: `רוחב סרט ${nb(fmtBW(win.M.bw))} לעומת ${nb(fmtBW(Math.max(...others.map((c) => c.M.bw))))}`,
+        tol: `במקרה הגרוע |Γ| = ${nb(win.M.worst.toFixed(2))} לעומת ${nb(Math.min(...others.map((c) => c.M.worst)).toFixed(2))}`,
+        size: state.mission === 4 ? 'שני רכיבים בלבד, כמו החלופה' : `אורך כולל ${nb(win.M.len.toFixed(2) + 'λ')} לעומת ${nb(Math.min(...others.map((c) => c.M.len)).toFixed(2) + 'λ')}`,
+        cost: win.note.replace(/\.$/, ''),
+      }[priority];
+      // The price: the metric where the winner is furthest from the best of the rest
+      const pays = [];
+      const bestBW = Math.max(...others.map((c) => c.M.bw));
+      if (priority !== 'bw' && win.M.bw < bestBW * 0.85) pays.push(`רוחב סרט ${nb(fmtBW(win.M.bw))} בלבד (החלופה: ${nb(fmtBW(bestBW))})`);
+      const bestTol = Math.min(...others.map((c) => c.M.worst));
+      if (priority !== 'tol' && win.M.worst > bestTol * 1.25 && win.M.worst > 0.05) pays.push(`רגיש יותר לסטיות ייצור (|Γ| עד ${nb(win.M.worst.toFixed(2))})`);
+      const minCost = Math.min(...others.map((c) => c.M.cost));
+      if (priority !== 'cost' && win.M.cost > minCost) pays.push(state.mission === 2 ? 'צריך ויה לאדמה' : state.mission === 4 ? 'דורש סליל, יקר ובעל הפסדים יותר מקבל' : 'מסלול רחב שתופס שטח');
+      const minLen = Math.min(...others.map((c) => c.M.len));
+      if (priority !== 'size' && state.mission !== 4 && win.M.len > minLen * 1.3) pays.push(`ארוך יותר (${nb(win.M.len.toFixed(2) + 'λ')})`);
+      const name = win.mine ? 'הפתרון שלכם' : `פתרון ${win.tag}`;
+      return `<b>לדרישה "${PRIO[priority].name}": ${name}.</b> הוא קונה ${buys}. ` +
+        (pays.length ? `המחיר: ${pays.join(', ')}.` : `ואין לו מחיר משמעותי במדדים האחרים.`) +
+        (runner && !win.mine ? '' : '');
+    }
+
+    let cmpSig = '', cmpCache = null, mineSig = '', mineM = null, pendingKey = '', pendingSince = 0;
+    function updateCompare(res) {
+      const m = state.mission;
+      const base = [m, priority, m === 3 ? state.m3.preset : '', m === 4 ? [state.m4.RL, state.m4.XL, state.m4.Z0, state.m4.lossy].join(',') : ''].join('|');
+      if (base !== cmpSig) {
+        cmpSig = base; mineSig = '';
+        const list = candidates();
+        cmpCache = list ? list.map((c) => ({ ...c, M: metrics(c.p) })) : null;
+      }
+      // The user's own design joins the comparison once it is matched and the sliders have settled.
+      const live = {};
+      DESIGN_KEYS[m].forEach((k) => { live[k] = state['m' + m][k]; });
+      if (m === 2) live.stubType = state.m2.stubType;
+      const matched = !tween && res.gMag < 0.05 && !res.lossy && Math.abs(state.freqRatio - 1) < 0.005;
+      const same = cmpCache && cmpCache.find((c) => Object.keys(c.p).every((k) => (typeof c.p[k] === 'number' ? Math.abs(c.p[k] - live[k]) < 0.004 : c.p[k] === live[k])));
+      const liveKey = matched && !same ? JSON.stringify(live) : 'none';
+      const now = performance.now();
+      if (liveKey !== pendingKey) { pendingKey = liveKey; pendingSince = now; }
+      if (liveKey !== 'none' && now - pendingSince < 250) return;   // still moving: wait
+      const sig = [liveKey, same ? same.tag : '', res.gMag < 0.05, priority].join('|');
+      if (sig === mineSig) return;
+      mineSig = sig;
+      mineM = liveKey !== 'none' ? { tag: 'שלכם', mine: true, p: live, tx: '', note: 'הפתרון שמצאתם לבד.', M: metrics(live) } : null;
+      renderCompare(res, same);
+    }
+
+    function renderCompare(res, same) {
+      const list = document.getElementById('cmpList');
+      const verdict = document.getElementById('cmpVerdict');
+      document.getElementById('prioWhy').textContent = PRIO[priority].why;
+      if (!cmpCache) {
+        const msg = state.m4.lossy
+          ? 'בקו עם הפסדים אין מה לבחור: אין רשת תיאום, רק ניחות. כבו את ההפסדים כדי להשוות פתרונות.'
+          : 'העומס הזה נמצא בתוך מעגל g = 1, ורשת L שבה הרכיב המקבילי ליד העומס לא יכולה לתאם אותו. כאן צריך את הטופולוגיה ההפוכה: רכיב טורי ליד העומס.';
+        list.innerHTML = `<p class="text-[13px] text-slate-300 leading-relaxed">${msg}</p>`;
+        verdict.innerHTML = '';
+        return;
+      }
+      const all = mineM ? [mineM, ...cmpCache] : cmpCache;
+      const win = pickWinner(all);
+      const best = {
+        bw: Math.max(...all.map((c) => c.M.bw)), worst: Math.min(...all.map((c) => c.M.worst)),
+        len: Math.min(...all.map((c) => c.M.len)), cost: Math.min(...all.map((c) => c.M.cost)),
+      };
+      const mark = (ok) => (ok ? ' class="mono best"' : ' class="mono"');
+      const sizeCell = (c) => (state.mission === 4 ? '<b class="mono">2 SMD</b>' : `<b${mark(Math.abs(c.M.len - best.len) < 1e-6)}>${c.M.len.toFixed(2)}λ</b>`);
+      let html = '';
+      all.forEach((c, i) => {
+        const isWin = c === win;
+        const isSame = same && c === same;
+        html += `<div class="cand${isWin ? ' win' : ''}${c.mine ? ' mine' : ''}">
+          <div class="cand-head">
+            <span class="cand-tag">${c.tag}</span>
+            <span class="cand-params">${c.mine ? 'העיצוב שלכם' : tex(c.tx)}${c.sub ? ` <span class="text-slate-400 text-[12px]">· ${c.sub}</span>` : ''}</span>
+            ${isWin ? '<span class="cand-badge">✓ מתאים לדרישה</span>' : ''}
+            ${isSame ? '<span class="cand-badge" style="color:var(--t2)">● על המעגל</span>' : ''}
+            ${c.mine ? '' : `<button class="btn btn-secondary cand-load" data-cand="${i - (mineM ? 1 : 0)}">טען</button>`}
+          </div>
+          <div class="cand-metrics">
+            <div><span>רוחב סרט</span><b${mark(Math.abs(c.M.bw - best.bw) < 1e-6)}>${fmtBW(c.M.bw)}</b></div>
+            <div><span>סטייה ±${state.mission === 4 ? 5 : 3}%</span><b${mark(Math.abs(c.M.worst - best.worst) < 1e-6)}>|Γ| ${c.M.worst.toFixed(2)}</b></div>
+            <div><span>${state.mission === 4 ? 'רכיבים' : 'אורך נחושת'}</span>${sizeCell(c)}</div>
+            <div><span>עלות</span><b${mark(c.M.cost === best.cost)}>${costDots(c.M.cost)}</b></div>
+          </div>
+          <p class="cand-note">${richHTML(c.note)}</p>
+        </div>`;
       });
-      ctx.strokeStyle = '#ff6ac1'; ctx.lineWidth = 1.6;                                   // antenna
-      ctx.beginPath(); ctx.moveTo(-5, 2); ctx.lineTo(-9, 10); ctx.stroke();
-      ctx.restore();
-    }
-
-    function renderDroneScene(res, dt) {
-      const el = document.getElementById('droneCanvas');
-      const { ctx, w, h } = setupCanvas(el);
-      ctx.direction = 'ltr'; // numbers and units read left to right inside the RTL page
-      const still = reduceMotion.matches;
-      const L = droneLink(res);
-      if (!still) drone.t += dt;
-      const t = drone.t;
-
-      // Flight: out and back along the valley
-      const ph = still ? 0.62 : 0.5 - 0.5 * Math.cos((2 * Math.PI * t) / LINK.period);
-      const dist = LINK.dMin + (LINK.dMax - LINK.dMin) * ph;
-      const ground = h * 0.8, stX = 34, kmPx = (w - stX - 30) / LINK.rFull;
-      const x = stX + dist * kmPx;
-      const y = h * 0.55 + (still ? 0 : Math.sin(t * 1.7) * 4);
-      const vx = dt > 0 ? (x - drone.prevX) / dt : 0;
-      drone.prevX = x;
-      drone.tilt += (Math.max(-0.35, Math.min(0.35, vx * 0.006)) - drone.tilt) * Math.min(1, dt * 4);
-
-      // Link quality: clean until 85% of the range, gone beyond it
-      const q = L.range > 0.01 ? dist / L.range : 9;
-      const noise = smooth(0.85, 1.0, q);
-      const lost = q >= 1;
-      // Transmitter temperature follows the reflected power (time constant ~3 s)
-      const tTarget = 38 + 75 * L.refl;
-      drone.temp += (tTarget - drone.temp) * (still ? 1 : Math.min(1, dt / 3));
-      const hot = smooth(45, 90, drone.temp);
-
-      ctx.clearRect(0, 0, w, h);
-      // Sky and hills
-      const sky = ctx.createLinearGradient(0, 0, 0, ground);
-      sky.addColorStop(0, '#05070d'); sky.addColorStop(1, '#141a2a');
-      ctx.fillStyle = sky; ctx.fillRect(0, 0, w, ground);
-      ctx.fillStyle = '#0e1320';
-      ctx.beginPath(); ctx.moveTo(0, ground);
-      for (let i = 0; i <= 12; i++) ctx.lineTo((w * i) / 12, ground - 14 - 12 * Math.sin(i * 1.3) - 8 * Math.sin(i * 2.9));
-      ctx.lineTo(w, ground); ctx.fill();
-      ctx.fillStyle = '#07090f'; ctx.fillRect(0, ground, w, h - ground);
-
-      // Range dome: where the video still gets through
-      const rPx = L.range * kmPx;
-      if (rPx > 2) {
-        ctx.save();
-        ctx.beginPath(); ctx.rect(0, 0, w, ground); ctx.clip();
-        const dome = ctx.createRadialGradient(stX, ground, rPx * 0.2, stX, ground, rPx);
-        dome.addColorStop(0, 'rgba(48, 209, 88, 0.10)'); dome.addColorStop(1, 'rgba(48, 209, 88, 0.03)');
-        ctx.fillStyle = dome; ctx.beginPath(); ctx.arc(stX, ground, rPx, Math.PI, 2 * Math.PI); ctx.fill();
-        ctx.setLineDash([4, 5]); ctx.strokeStyle = 'rgba(48, 209, 88, 0.6)'; ctx.lineWidth = 1.2;
-        ctx.beginPath(); ctx.arc(stX, ground, rPx, Math.PI, 2 * Math.PI); ctx.stroke(); ctx.setLineDash([]);
-        ctx.restore();
-        ctx.fillStyle = 'rgba(48, 209, 88, 0.85)'; ctx.font = '10px ' + 'ui-monospace, "SF Mono", monospace'; ctx.textAlign = 'center';
-        ctx.fillText(`${L.range.toFixed(1)} km`, Math.min(w - 24, stX + rPx), ground + 13);
+      if (!mineM && res.gMag >= 0.05 && !res.lossy) {
+        html += `<p class="text-[12px] text-slate-500 leading-relaxed px-1">כשתגיעו לתיאום בעצמכם, העיצוב שלכם ייכנס להשוואה.</p>`;
       }
-      // km ticks
-      ctx.fillStyle = 'rgba(235, 235, 245, 0.35)'; ctx.font = '9px ui-monospace, "SF Mono", monospace'; ctx.textAlign = 'center';
-      for (let k = 1; k <= 5; k++) { const kx = stX + k * kmPx; ctx.fillRect(kx, ground, 1, 4); ctx.fillText(k + '', kx, h - 6); }
-
-      // Ground station: tripod and patch antenna
-      ctx.strokeStyle = '#aeaeb2'; ctx.lineWidth = 1.5;
-      ctx.beginPath(); ctx.moveTo(stX, ground - 26); ctx.lineTo(stX - 8, ground); ctx.moveTo(stX, ground - 26); ctx.lineTo(stX + 8, ground); ctx.moveTo(stX, ground - 26); ctx.lineTo(stX, ground); ctx.stroke();
-      ctx.fillStyle = '#f5f5f7'; ctx.beginPath(); ctx.roundRect(stX - 4, ground - 38, 8, 14, 2); ctx.fill();
-
-      // Radio waves from the drone to the station, as strong as the received power
-      if (!still) {
-        drone.waveClock += dt;
-        if (drone.waveClock > 0.22) { drone.waveClock = 0; drone.waves.push({ u: 0 }); }
-      }
-      const rx = Math.max(0, 1 - q * q);              // relative received strength
-      drone.waves = drone.waves.filter((wv) => (wv.u += dt * 1.6) < 1);
-      drone.waves.forEach((wv) => {
-        const wx = x + (stX - x) * wv.u, wy = y + (ground - 32 - y) * wv.u;
-        const reach = lost ? Math.max(0, 1 - wv.u / Math.max(0.15, 1 / q)) : 1;
-        const a = (0.15 + 0.6 * L.load) * reach * (1 - wv.u * 0.6);
-        if (a < 0.02) return;
-        ctx.strokeStyle = `rgba(245, 245, 247, ${a})`; ctx.lineWidth = 1.4;
-        ctx.beginPath(); ctx.arc(wx, wy, 7, Math.PI * 0.6, Math.PI * 1.4); ctx.stroke();
+      list.innerHTML = html;
+      verdict.innerHTML = verdictText(win, all);
+      list.querySelectorAll('[data-cand]').forEach((b) => {
+        b.addEventListener('click', () => loadCandidate(cmpCache[+b.dataset.cand]));
       });
-      // Reflected power bouncing back into the transmitter
-      if (L.refl > 0.02) {
-        const n = 3;
-        for (let k = 0; k < n; k++) {
-          const p = still ? k / n : (t * 1.8 + k / n) % 1;
-          ctx.strokeStyle = `rgba(255, 106, 193, ${Math.min(0.9, L.refl * 1.8) * (1 - p)})`;
-          ctx.lineWidth = 1.4;
-          ctx.beginPath(); ctx.arc(x - 6, y + 10, 4 + p * 9, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
-        }
-      }
-      drawDrone(ctx, x, y, drone.tilt, t, hot, still);
-
-      // Goggles view: the drone's own camera, with snow as the link fades
-      const vw = Math.min(160, w * 0.4), vh = vw * 0.5625, vx0 = w - vw - 10, vy0 = 10;
-      ctx.save();
-      ctx.beginPath(); ctx.roundRect(vx0, vy0, vw, vh, 8); ctx.clip();
-      if (!lost) {
-        ctx.save();
-        ctx.translate(vx0 + vw / 2, vy0 + vh / 2); ctx.rotate(-drone.tilt * 0.8);
-        const vs = ctx.createLinearGradient(0, -vh, 0, 0);
-        vs.addColorStop(0, '#2a3f6b'); vs.addColorStop(1, '#8fa8d6');
-        ctx.fillStyle = vs; ctx.fillRect(-vw, -vh, vw * 2, vh + 2);
-        ctx.fillStyle = '#2e4a2a'; ctx.fillRect(-vw, 0, vw * 2, vh);
-        ctx.strokeStyle = 'rgba(160, 200, 140, 0.35)'; ctx.lineWidth = 1;
-        const flow = (t * 0.9) % 1;
-        for (let k = 0; k < 6; k++) {                    // ground rows rushing past
-          const z = (k + flow) / 6, yy = z * z * vh * 0.9 + 2;
-          ctx.beginPath(); ctx.moveTo(-vw, yy); ctx.lineTo(vw, yy); ctx.stroke();
-        }
-        ctx.restore();
-      } else {
-        ctx.fillStyle = '#111'; ctx.fillRect(vx0, vy0, vw, vh);
-      }
-      // Snow: a low-res noise frame scaled up
-      if (noise > 0.01 || lost) {
-        if (!drone.noiseCtx) {
-          const c = document.createElement('canvas'); c.width = 96; c.height = 54;
-          drone.noiseCtx = c.getContext('2d'); drone.noiseImg = drone.noiseCtx.createImageData(96, 54);
-        }
-        const d = drone.noiseImg.data;
-        const amt = lost ? 1 : noise;
-        for (let k = 0; k < d.length; k += 4) {
-          const v = Math.random() * 255;
-          d[k] = d[k + 1] = d[k + 2] = v; d[k + 3] = Math.random() < amt ? 255 * Math.min(1, 0.35 + amt) : 0;
-        }
-        drone.noiseCtx.putImageData(drone.noiseImg, 0, 0);
-        ctx.imageSmoothingEnabled = false;
-        ctx.drawImage(drone.noiseCtx.canvas, vx0, vy0, vw, vh);
-        if (noise > 0.4 && !lost) {                      // tearing
-          ctx.fillStyle = 'rgba(255, 255, 255, 0.25)';
-          for (let k = 0; k < 3; k++) ctx.fillRect(vx0, vy0 + Math.random() * vh, vw, 1 + Math.random() * 3);
-        }
-      }
-      ctx.restore();
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)'; ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.roundRect(vx0, vy0, vw, vh, 8); ctx.stroke();
-      ctx.font = '600 10px ui-monospace, "SF Mono", monospace'; ctx.textAlign = 'left';
-      const tag = lost ? 'NO SIGNAL' : '● LIVE';
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.6)';
-      ctx.beginPath(); ctx.roundRect(vx0 + 5, vy0 + 5, ctx.measureText(tag).width + 10, 15, 4); ctx.fill();
-      ctx.fillStyle = lost ? '#ff6961' : 'rgba(255, 255, 255, 0.9)';
-      ctx.fillText(tag, vx0 + 10, vy0 + 16);
-      const bars = lost ? 0 : Math.ceil(4 * (1 - noise) - 0.001);  // RSSI bars
-      for (let k = 0; k < 4; k++) {
-        ctx.fillStyle = k < bars ? 'rgba(255, 255, 255, 0.9)' : 'rgba(255, 255, 255, 0.2)';
-        ctx.fillRect(vx0 + vw - 30 + k * 6, vy0 + 16 - (k + 1) * 3, 4, (k + 1) * 3);
-      }
-
-      // Numbers under the scene (~10 Hz)
-      drone.lastStats += dt;
-      if (drone.lastStats > 0.1 || still) {
-        drone.lastStats = 0;
-        document.getElementById('dRange').textContent = `${L.range.toFixed(1)} km`;
-        document.getElementById('dDist').textContent = `${dist.toFixed(1)} km`;
-        const vid = document.getElementById('dVideo');
-        vid.textContent = lost ? 'אבדה' : noise > 0.05 ? 'רועשת' : 'נקייה';
-        vid.style.color = lost ? 'var(--bad)' : noise > 0.05 ? 'var(--t1)' : 'var(--ok)';
-        const tEl = document.getElementById('dTemp');
-        tEl.textContent = `${Math.round(drone.temp)}°C`;
-        tEl.style.color = drone.temp > 80 ? 'var(--bad)' : drone.temp > 60 ? 'var(--t1)' : '';
-      }
     }
 
-    // Power split and the one-line story under the scene: only when the circuit changes
-    let realSig = '';
-    function updateReal(res) {
-      const L = droneLink(res);
-      const lossy = !!res.lossy;
-      const sig = [L.load.toFixed(3), L.refl.toFixed(3), lossy].join('|');
-      if (sig === realSig) return;
-      realSig = sig;
-      document.getElementById('pwLoad').style.width = (L.load * 100).toFixed(1) + '%';
-      document.getElementById('pwHeat').style.width = (L.heat * 100).toFixed(1) + '%';
-      document.getElementById('pwRefl').style.width = (L.refl * 100).toFixed(1) + '%';
-      const mW = (v) => `${Math.round(v * 1000)} mW`;
-      document.getElementById('pwLoadV').textContent = mW(L.load);
-      document.getElementById('pwHeatV').textContent = mW(L.heat);
-      document.getElementById('pwReflV').textContent = mW(L.refl);
-      const num = (t) => `<span class="mono">${t}</span>`;
-      const km = num(`${L.range.toFixed(1)} km`);
-      const matched = res.gMag < 0.05 && !lossy;
-      document.getElementById('droneNote').innerHTML =
-        matched ? `מתואם: כל ההספק יוצא מהאנטנה. הטווח ${km}, והתמונה נקייה לאורך כל המסלול.`
-        : lossy ? `ה-VSWR במשדר נראה טוב, אבל הכבל הופך ${num(Math.round(L.heat * 100) + '%')} מההספק לחום. הטווח ירד ל-${km}, והתמונה נקטעת.`
-        : `${num(Math.round(L.refl * 100) + '%')} מההספק חוזרים למשדר ומחממים אותו. הטווח ירד ל-${km} במקום ${num(LINK.rFull.toFixed(1) + ' km')}.`;
+    // Put a candidate on the circuit (a ready-made answer does not count as solving the mission)
+    function loadCandidate(c) {
+      state.userDriven = false;
+      const key = 'm' + state.mission;
+      if (c.p.stubType && state[key].stubType !== c.p.stubType) { state[key].stubType = c.p.stubType; buildControlsPanel(); }
+      state.freqRatio = 1;
+      document.getElementById('freqSlider').value = 1; setFill(document.getElementById('freqSlider'));
+      document.getElementById('freqRatioVal').textContent = '1.00';
+      const nums = {};
+      for (const k in c.p) if (typeof c.p[k] === 'number') nums[k] = c.p[k];
+      startTween(state.mission, nums);
     }
+
+    (function bindPriority() {
+      const seg = document.getElementById('prioSeg');
+      seg.querySelectorAll('button').forEach((b) => {
+        b.setAttribute('aria-checked', b.classList.contains('active'));
+        b.addEventListener('click', () => {
+          seg.querySelectorAll('button').forEach((x) => { x.classList.toggle('active', x === b); x.setAttribute('aria-checked', x === b); });
+          placeThumb(seg);
+          priority = b.dataset.p;
+        });
+      });
+    })();
 
     let lastFrame = 0;
     let smithSig = '', bwSig = '';
@@ -3283,8 +3294,7 @@
       renderAudioVis(res);
       renderSmithFx(res, now / 1000, dt);
       renderBurst(dt);
-      renderDroneScene(res, dt);
-      updateReal(res);
+      updateCompare(res);
 
       requestAnimationFrame(animate);
     }
