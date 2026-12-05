@@ -846,7 +846,7 @@
           </button>
         </div>
 
-        <div class="vna-screen rounded-xl relative w-full flex items-center justify-center overflow-hidden h-[300px] md:h-[320px] xl:h-[340px]">
+        <div class="vna-screen rounded-xl relative w-full flex items-center justify-center overflow-hidden h-[390px] sm:h-[300px] md:h-[320px] xl:h-[340px]">
           <canvas id="smithCanvas" class="w-full h-full block" role="img" aria-label="דיאגרמת סמית' עם נקודת העומס, נקודת הכניסה ומסלול התיאום"></canvas>
           <canvas id="smithFx" class="absolute inset-0 w-full h-full pointer-events-none" aria-hidden="true"></canvas>
 
@@ -1485,8 +1485,9 @@
       ctx.clearRect(0, 0, w, h);
 
       const cx = w / 2;
-      const cy = h / 2;
-      const R = Math.min(w, h) * 0.41;
+      const R = Math.min(h * 0.41, (w / 2 - 22) / 1.15);
+      // Tall (phone) screens: lift the chart so the legend sits below the λ scale, not on it
+      const cy = h > w * 1.08 ? Math.max(R * 1.22 + 6, h / 2 - (h - w) / 2) : h / 2;
       smithGeo = { cx, cy, R };
 
       const toXY = (g) => ({ x: cx + g.re * R, y: cy - g.im * R });
@@ -1531,37 +1532,28 @@
       ctx.arc(cx, cy, R, 0, Math.PI * 2);
       ctx.clip();
 
+      // Grid as explicit polylines in the Γ plane (no reliance on clip: iOS Safari mis-clips large arcs)
+      const gOf = (re, im) => { const d = (re + 1) * (re + 1) + im * im; return { x: cx + ((re * re + im * im - 1) / d) * R, y: cy - (2 * im / d) * R }; };
+      const polyline = (fn, n) => { ctx.beginPath(); for (let i = 0; i <= n; i++) { const p = fn(i / n); if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y); } ctx.stroke(); };
+      const toPos = (t) => t / (1 - t + 1e-6);                     // 0..∞
+
       // Constant r (or g) circles
       const rVals = [0.2, 0.5, 1, 2, 5];
       rVals.forEach((r) => {
+        if (r === 1) { ctx.strokeStyle = 'rgba(48, 209, 88, 0.55)'; ctx.lineWidth = 1.4; }
+        else { ctx.strokeStyle = 'rgba(255, 255, 255, 0.10)'; ctx.lineWidth = 1; }
         const rad = R / (r + 1);
-        const xCenter = cx + (r / (r + 1)) * R;
         ctx.beginPath();
-        ctx.arc(xCenter, cy, rad, 0, Math.PI * 2);
-        if (r === 1) {
-          ctx.strokeStyle = 'rgba(48, 209, 88, 0.55)'; // Target circle r=1 / g=1 (green = target)
-          ctx.lineWidth = 1.4;
-        } else {
-          ctx.strokeStyle = 'rgba(255, 255, 255, 0.10)';
-          ctx.lineWidth = 1;
-        }
+        ctx.arc(cx + (r / (r + 1)) * R, cy, rad, 0, Math.PI * 2);
         ctx.stroke();
       });
 
-      // Constant x (or b) arcs
-      const xVals = [0.2, 0.5, 1, 2, 5];
-      xVals.forEach((x) => {
-        const rad = R / x;
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.09)';
-        ctx.lineWidth = 1;
-        // Positive x (top)
-        ctx.beginPath();
-        ctx.arc(cx + R, cy - rad, rad, 0, Math.PI * 2);
-        ctx.stroke();
-        // Negative x (bottom)
-        ctx.beginPath();
-        ctx.arc(cx + R, cy + rad, rad, 0, Math.PI * 2);
-        ctx.stroke();
+      // Constant x (or b) arcs, only the part inside |Γ| ≤ 1
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.09)';
+      ctx.lineWidth = 1;
+      [0.2, 0.5, 1, 2, 5].forEach((x) => {
+        polyline((t) => gOf(toPos(t), x), 160);
+        polyline((t) => gOf(toPos(t), -x), 160);
       });
 
       // Real axis
