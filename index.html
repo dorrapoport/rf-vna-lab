@@ -5,14 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="color-scheme" content="dark" />
   <title>RF VNA Lab — מעבדת סמית' ותיאום עכבות</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    // Apple-style neutral label scale for all chrome. Color is reserved for data traces and status.
-    tailwind.config = { theme: { extend: { colors: { slate: {
-      50: '#fafafa', 100: '#f5f5f7', 200: '#e5e5ea', 300: '#d1d1d6', 400: '#aeaeb2',
-      500: '#8e8e93', 600: '#636366', 700: '#48484a', 800: '#2c2c2e', 900: '#1c1c1e', 950: '#000000'
-    } } } } };
-  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous" />
@@ -37,7 +29,7 @@
       --paper: linear-gradient(180deg, #fff, #e4e5ec);
       --label: #f5f5f7;
       --label-2: rgba(235, 235, 245, 0.7);
-      --label-3: rgba(235, 235, 245, 0.46);
+      --label-3: rgba(235, 235, 245, 0.6);
       --tint: #0a84ff;
       --ok: #30d158;
       --bad: #ff6961;
@@ -70,10 +62,11 @@
     .mono sub, sub.s { font-size: 0.72em; vertical-align: -0.28em; line-height: 0; }
     .num { font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
 
+    /* No backdrop-filter here: the panels sit over animated canvases and ambient light, and a live
+       backdrop blur re-renders every frame (it halved the frame rate on large screens). The ambient light
+       is already a soft gradient, so a translucent fill reads the same. */
     .glass, .vna-panel {
       background: var(--glass);
-      -webkit-backdrop-filter: blur(28px) saturate(1.7);
-      backdrop-filter: blur(28px) saturate(1.7);
       border: 1px solid var(--glass-edge);
       box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), inset 0 -1px 0 rgba(0, 0, 0, 0.28), 0 1px 2px rgba(0, 0, 0, 0.45), 0 22px 54px -12px rgba(0, 0, 0, 0.7);
     }
@@ -244,7 +237,7 @@
     .seg > button { position: relative; flex: 1 1 0; min-height: 36px; padding: 0 14px; border: 0; border-radius: 999px; background: transparent !important; color: var(--label-2); font-weight: 600; font-size: 13px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; cursor: pointer; white-space: nowrap; transition: color 320ms ease, transform 160ms var(--ease-out); }
     .seg > button:not(.active):hover { color: var(--label); }
     .seg > button.active { color: #000; }
-    .seg > button small { font-size: 10.5px; font-weight: 500; opacity: 0.62; }
+    .seg > button small { font-size: 11.5px; font-weight: 500; opacity: 0.62; }
     .seg-sm > button { min-height: 32px; padding: 0 8px; font-size: 12px; gap: 5px; min-width: 0; }
     @media (max-width: 520px) { .seg-sm > button small { display: none; } .seg-sm > button { padding: 0 4px; } }
     #stage > *, #stage > * > * { min-width: 0; }
@@ -255,15 +248,20 @@
     .rail .tab-btn.active .tab-num { background: #000; color: #fff; }
     .rail-check { color: var(--ok); font-weight: 700; }
     .rail .tab-btn.active .rail-check { color: #1f9e48; }
-    .rail-count { font-size: 11px; color: var(--label-3); padding: 0 10px 0 6px; flex: none; }
+    .rail-count { font-size: 12px; color: var(--label-3); padding: 0 10px 0 6px; flex: none; }
     .rail-count.done { color: var(--ok); }
 
     /* ---------- Readout strip ---------- */
     .readouts { display: grid; grid-template-columns: repeat(3, 1fr); border-radius: 20px; overflow: hidden; }
-    @media (min-width: 640px) { .readouts { grid-template-columns: repeat(6, 1fr); } }
+    /* Six across only where the column is wide enough for Z_in; otherwise two rows of three */
+    @media (min-width: 640px) and (max-width: 767px), (min-width: 1280px) { .readouts { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+    .ro-tile:nth-child(4) { border-inline-start: 0; }
+    @media (min-width: 640px) and (max-width: 767px), (min-width: 1280px) { .ro-tile:nth-child(4) { border-inline-start: 1px solid var(--hairline); } }
+    .readouts > .ro-tile:nth-child(n+4) { border-top: 1px solid var(--hairline); }
+    @media (min-width: 640px) and (max-width: 767px), (min-width: 1280px) { .readouts > .ro-tile:nth-child(n+4) { border-top: 0; } }
     .ro-tile { padding: 9px 10px 8px; text-align: center; border-inline-start: 1px solid var(--hairline); transition: background-color 500ms ease, box-shadow 500ms ease; }
     .ro-tile:first-child { border-inline-start: 0; }
-    .ro-tile dt { font-size: 11px; color: var(--label-3); line-height: 1.3; }
+    .ro-tile dt { font-size: 12px; color: var(--label-3); line-height: 1.3; }
     .ro-tile dd { font-size: 16px; font-weight: 600; color: var(--label); letter-spacing: -0.01em; transition: color 400ms ease; }
     .ro-tile dd.ro-sm { font-size: 13px; font-weight: 500; margin-top: 2px; color: #d1d1d6; }
     .ro-lead dd { font-size: 18px; }
@@ -280,10 +278,10 @@
     .cand-params { flex: 1; min-width: 0; font-size: 13px; color: var(--label); overflow-x: auto; scrollbar-width: none; }
     .cand-params::-webkit-scrollbar { display: none; }
     .cand-load { min-height: 28px !important; padding: 0 12px !important; font-size: 12px !important; flex: none; }
-    .cand-badge { font-size: 10.5px; font-weight: 600; color: var(--ok); white-space: nowrap; }
+    .cand-badge { font-size: 12px; font-weight: 600; color: var(--ok); white-space: nowrap; }
     .cand-metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-top: 8px; }
     .cand-metrics > div { display: flex; flex-direction: column; gap: 1px; }
-    .cand-metrics span { font-size: 10.5px; color: var(--label-3); }
+    .cand-metrics span { font-size: 12px; color: var(--label-3); }
     .cand-metrics b { font-size: 13px; font-weight: 600; color: #d1d1d6; }
     .cand-metrics b.best { color: var(--ok); }
     .cand-note { margin-top: 6px; font-size: 12px; line-height: 1.55; color: var(--label-2); }
@@ -300,7 +298,7 @@
     .g-lead { font-size: 15px; line-height: 1.75; color: #d4d4d8; }
     .guide-sec { display: flex; flex-direction: column; gap: 8px; }
     .guide-sec h4 { font-size: 15px; font-weight: 600; color: var(--label); letter-spacing: -0.01em; display: flex; align-items: baseline; gap: 8px; }
-    .guide-sec h4 .sec-n { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--label-3); font-weight: 500; }
+    .guide-sec h4 .sec-n { font-family: var(--f-num); font-size: 12px; color: var(--label-3); font-weight: 500; }
     .guide-sec p, .guide-sec li { font-size: 14px; line-height: 1.8; color: #c4c4ca; }
     .guide-sec strong { color: var(--label); font-weight: 600; }
     /* Math: KaTeX, always an isolated LTR run inside Hebrew text */
@@ -318,10 +316,10 @@
     .g-steps > li::before {
       counter-increment: gstep; content: counter(gstep);
       display: inline-flex; width: 20px; height: 20px; border-radius: 6px; align-items: center; justify-content: center; flex-shrink: 0;
-      font-family: 'JetBrains Mono', monospace; font-size: 11px; background: rgba(255, 255, 255, 0.06); color: var(--label-2); margin-top: 4px;
+      font-family: var(--f-num); font-size: 12px; background: rgba(255, 255, 255, 0.06); color: var(--label-2); margin-top: 4px;
     }
     .g-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
-    .g-table th { text-align: right; font-weight: 500; color: var(--label-3); font-size: 11px; padding: 8px 12px; border-bottom: 1px solid var(--hairline-strong); }
+    .g-table th { text-align: right; font-weight: 500; color: var(--label-3); font-size: 12px; padding: 8px 12px; border-bottom: 1px solid var(--hairline-strong); }
     .g-table td { padding: 9px 12px; border-bottom: 1px solid var(--hairline); color: #c4c4ca; vertical-align: middle; line-height: 1.6; }
     .g-table td:first-child { color: var(--label); font-weight: 500; white-space: nowrap; }
     .g-table tr:last-child td { border-bottom: 0; }
@@ -329,10 +327,38 @@
     .g-note b { color: var(--label); font-weight: 600; }
     .g-note.warn { background: rgba(255, 105, 97, 0.07); border-color: rgba(255, 105, 97, 0.25); }
 
+    /* ---------- Phones: task first, then the chart, with the controls right under it ---------- */
+    @media (max-width: 767px) {
+      #stage > aside, #stage > section { display: contents; }
+      #missionCard { order: 1; }
+      #readouts { order: 2; position: sticky; top: 0; z-index: 20; background: #1a1a1d; }
+      #chartPanel { order: 3; }
+      #controlsPanel { order: 4; }
+      #scenePanels { order: 5; }
+      #realCard { order: 6; }
+    }
+    /* Narrow screens: the four missions share the width instead of scrolling out of view */
+    @media (max-width: 520px) {
+      .rail > button { flex: 1 1 0; padding: 0 4px; gap: 4px; font-size: 12.5px; }
+      .rail .tab-num { display: none; }
+      .rail-count { padding: 0 6px 0 4px; }
+    }
+    /* Briefing on small screens: the start buttons stay in reach while the text scrolls */
+    @media (max-width: 639px) {
+      .brief-actions { position: sticky; bottom: -1.5rem; margin: 0 -1.5rem -1.5rem; padding: 12px 1.5rem 1.5rem; background: linear-gradient(to bottom, rgba(24, 24, 28, 0), rgba(24, 24, 28, 0.96) 30%); }
+    }
+    /* Lite mode: switched on when frames run slow (see watchFrameRate). Drops the costly effects, keeps every function. */
+    .lite .amb { animation: none !important; }
+    .lite *, .lite *::before { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+    .lite .modal-card { background: rgba(28, 28, 32, 0.97); }
+
     ::-webkit-scrollbar { width: 6px; height: 6px; }
     ::-webkit-scrollbar-track { background: var(--bg); }
     ::-webkit-scrollbar-thumb { background: #3a3b40; border-radius: 3px; }
   </style>
+  <!-- Tailwind utilities, compiled once from this file (tailwindcss 3.4, slate remapped to the neutral label scale).
+       Regenerate after adding new utility classes. Kept after the custom styles, where the CDN used to inject them. -->
+  <style>*,:after,:before{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgba(59,130,246,.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }::backdrop{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgba(59,130,246,.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }/*! tailwindcss v3.4.17 | MIT License | https://tailwindcss.com*/*,:after,:before{box-sizing:border-box;border:0 solid #e5e7eb}:after,:before{--tw-content:""}:host,html{line-height:1.5;-webkit-text-size-adjust:100%;-moz-tab-size:4;-o-tab-size:4;tab-size:4;font-family:ui-sans-serif,system-ui,sans-serif,Apple Color Emoji,Segoe UI Emoji,Segoe UI Symbol,Noto Color Emoji;font-feature-settings:normal;font-variation-settings:normal;-webkit-tap-highlight-color:transparent}body{margin:0;line-height:inherit}hr{height:0;color:inherit;border-top-width:1px}abbr:where([title]){-webkit-text-decoration:underline dotted;text-decoration:underline dotted}h1,h2,h3,h4,h5,h6{font-size:inherit;font-weight:inherit}a{color:inherit;text-decoration:inherit}b,strong{font-weight:bolder}code,kbd,pre,samp{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,Liberation Mono,Courier New,monospace;font-feature-settings:normal;font-variation-settings:normal;font-size:1em}small{font-size:80%}sub,sup{font-size:75%;line-height:0;position:relative;vertical-align:baseline}sub{bottom:-.25em}sup{top:-.5em}table{text-indent:0;border-color:inherit;border-collapse:collapse}button,input,optgroup,select,textarea{font-family:inherit;font-feature-settings:inherit;font-variation-settings:inherit;font-size:100%;font-weight:inherit;line-height:inherit;letter-spacing:inherit;color:inherit;margin:0;padding:0}button,select{text-transform:none}button,input:where([type=button]),input:where([type=reset]),input:where([type=submit]){-webkit-appearance:button;background-color:transparent;background-image:none}:-moz-focusring{outline:auto}:-moz-ui-invalid{box-shadow:none}progress{vertical-align:baseline}::-webkit-inner-spin-button,::-webkit-outer-spin-button{height:auto}[type=search]{-webkit-appearance:textfield;outline-offset:-2px}::-webkit-search-decoration{-webkit-appearance:none}::-webkit-file-upload-button{-webkit-appearance:button;font:inherit}summary{display:list-item}blockquote,dd,dl,figure,h1,h2,h3,h4,h5,h6,hr,p,pre{margin:0}fieldset{margin:0}fieldset,legend{padding:0}menu,ol,ul{list-style:none;margin:0;padding:0}dialog{padding:0}textarea{resize:vertical}input::-moz-placeholder,textarea::-moz-placeholder{opacity:1;color:#9ca3af}input::placeholder,textarea::placeholder{opacity:1;color:#9ca3af}[role=button],button{cursor:pointer}:disabled{cursor:default}audio,canvas,embed,iframe,img,object,svg,video{display:block;vertical-align:middle}img,video{max-width:100%;height:auto}[hidden]:where(:not([hidden=until-found])){display:none}.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border-width:0}.pointer-events-none{pointer-events:none}.collapse{visibility:collapse}.fixed{position:fixed}.absolute{position:absolute}.relative{position:relative}.sticky{position:sticky}.inset-0{inset:0}.bottom-2{bottom:.5rem}.bottom-2\.5{bottom:.625rem}.left-1{left:.25rem}.left-1\/2{left:50%}.left-11{left:2.75rem}.left-2{left:.5rem}.left-2\.5{left:.625rem}.right-2{right:.5rem}.right-2\.5{right:.625rem}.top-1{top:.25rem}.top-1\.5{top:.375rem}.top-2{top:.5rem}.top-2\.5{top:.625rem}.isolate{isolation:isolate}.z-30{z-index:30}.z-50{z-index:50}.order-1{order:1}.order-2{order:2}.order-3{order:3}.col-span-2{grid-column:span 2/span 2}.mx-auto{margin-left:auto;margin-right:auto}.my-auto{margin-top:auto;margin-bottom:auto}.mb-0{margin-bottom:0}.mb-0\.5{margin-bottom:.125rem}.mb-1{margin-bottom:.25rem}.mb-1\.5{margin-bottom:.375rem}.mb-2{margin-bottom:.5rem}.mb-2\.5{margin-bottom:.625rem}.mb-3{margin-bottom:.75rem}.mt-1{margin-top:.25rem}.mt-1\.5{margin-top:.375rem}.mt-3{margin-top:.75rem}.block{display:block}.inline-block{display:inline-block}.inline{display:inline}.flex{display:flex}.inline-flex{display:inline-flex}.table{display:table}.grid{display:grid}.contents{display:contents}.hidden{display:none}.h-16{height:4rem}.h-2{height:.5rem}.h-5{height:1.25rem}.h-8{height:2rem}.h-9{height:2.25rem}.h-\[200px\]{height:200px}.h-\[260px\]{height:260px}.h-\[390px\]{height:390px}.h-full{height:100%}.max-h-\[92vh\]{max-height:92vh}.min-h-\[128px\]{min-height:128px}.min-h-\[32px\]{min-height:32px}.min-h-\[36px\]{min-height:36px}.min-h-\[40px\]{min-height:40px}.min-h-\[44px\]{min-height:44px}.min-h-\[48px\]{min-height:48px}.min-h-screen{min-height:100vh}.w-16{width:4rem}.w-2{width:.5rem}.w-20{width:5rem}.w-5{width:1.25rem}.w-8{width:2rem}.w-9{width:2.25rem}.w-\[200px\]{width:200px}.w-full{width:100%}.max-w-2xl{max-width:42rem}.max-w-3xl{max-width:48rem}.max-w-\[1640px\]{max-width:1640px}.max-w-\[65\%\]{max-width:65%}.max-w-sm{max-width:24rem}.flex-1{flex:1 1 0%}.flex-shrink{flex-shrink:1}.shrink-0{flex-shrink:0}.border-collapse{border-collapse:collapse}.-translate-x-1{--tw-translate-x:-0.25rem}.-translate-x-1,.-translate-x-1\/2{transform:translate(var(--tw-translate-x),var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.-translate-x-1\/2{--tw-translate-x:-50%}.transform{transform:translate(var(--tw-translate-x),var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.cursor-ew-resize{cursor:ew-resize}.cursor-pointer{cursor:pointer}.touch-none{touch-action:none}.grid-cols-1{grid-template-columns:repeat(1,minmax(0,1fr))}.grid-cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}.grid-cols-3{grid-template-columns:repeat(3,minmax(0,1fr))}.flex-col{flex-direction:column}.flex-wrap{flex-wrap:wrap}.items-start{align-items:flex-start}.items-center{align-items:center}.items-baseline{align-items:baseline}.justify-end{justify-content:flex-end}.justify-center{justify-content:center}.justify-between{justify-content:space-between}.\!gap-0{gap:0!important}.gap-0{gap:0}.gap-0\.5{gap:.125rem}.gap-1{gap:.25rem}.gap-1\.5{gap:.375rem}.gap-2{gap:.5rem}.gap-2\.5{gap:.625rem}.gap-3{gap:.75rem}.gap-3\.5{gap:.875rem}.gap-4{gap:1rem}.gap-5{gap:1.25rem}.gap-px{gap:1px}.gap-x-3{-moz-column-gap:.75rem;column-gap:.75rem}.gap-y-1{row-gap:.25rem}.divide-y>:not([hidden])~:not([hidden]){--tw-divide-y-reverse:0;border-top-width:calc(1px*(1 - var(--tw-divide-y-reverse)));border-bottom-width:calc(1px*var(--tw-divide-y-reverse))}.divide-white>:not([hidden])~:not([hidden]){--tw-divide-opacity:1;border-color:rgb(255 255 255/var(--tw-divide-opacity,1))}.divide-white\/\[0\.07\]>:not([hidden])~:not([hidden]){border-color:hsla(0,0%,100%,.07)}.self-start{align-self:flex-start}.overflow-hidden{overflow:hidden}.overflow-x-auto{overflow-x:auto}.overflow-y-auto{overflow-y:auto}.rounded-2xl{border-radius:1rem}.rounded-\[22px\]{border-radius:22px}.rounded-full{border-radius:9999px}.rounded-lg{border-radius:.5rem}.rounded-md{border-radius:.375rem}.rounded-xl{border-radius:.75rem}.border{border-width:1px}.border-b{border-bottom-width:1px}.border-t{border-top-width:1px}.border-\[\#30d158\]{--tw-border-opacity:1;border-color:rgb(48 209 88/var(--tw-border-opacity,1))}.border-\[\#ff6961\]\/30{border-color:rgba(255,105,97,.3)}.border-transparent{border-color:transparent}.border-white{--tw-border-opacity:1;border-color:rgb(255 255 255/var(--tw-border-opacity,1))}.border-white\/10{border-color:hsla(0,0%,100%,.1)}.border-white\/\[0\.07\]{border-color:hsla(0,0%,100%,.07)}.bg-\[\#1c1d21\]{--tw-bg-opacity:1;background-color:rgb(28 29 33/var(--tw-bg-opacity,1))}.bg-\[\#30d158\]\/15{background-color:rgba(48,209,88,.15)}.bg-\[\#ff6961\]\/10{background-color:rgba(255,105,97,.1)}.bg-black{--tw-bg-opacity:1;background-color:rgb(0 0 0/var(--tw-bg-opacity,1))}.bg-black\/60{background-color:rgba(0,0,0,.6)}.bg-black\/70{background-color:rgba(0,0,0,.7)}.bg-white{--tw-bg-opacity:1;background-color:rgb(255 255 255/var(--tw-bg-opacity,1))}.bg-white\/5{background-color:hsla(0,0%,100%,.05)}.bg-white\/\[0\.03\]{background-color:hsla(0,0%,100%,.03)}.bg-white\/\[0\.04\]{background-color:hsla(0,0%,100%,.04)}.bg-white\/\[0\.07\]{background-color:hsla(0,0%,100%,.07)}.p-2{padding:.5rem}.p-3{padding:.75rem}.p-3\.5{padding:.875rem}.p-4{padding:1rem}.p-5{padding:1.25rem}.p-6{padding:1.5rem}.p-7{padding:1.75rem}.px-1{padding-left:.25rem;padding-right:.25rem}.px-1\.5{padding-left:.375rem;padding-right:.375rem}.px-2{padding-left:.5rem;padding-right:.5rem}.px-2\.5{padding-left:.625rem;padding-right:.625rem}.px-3{padding-left:.75rem;padding-right:.75rem}.px-3\.5{padding-left:.875rem;padding-right:.875rem}.px-4{padding-left:1rem;padding-right:1rem}.px-5{padding-left:1.25rem;padding-right:1.25rem}.px-6{padding-left:1.5rem;padding-right:1.5rem}.py-0{padding-top:0;padding-bottom:0}.py-0\.5{padding-top:.125rem;padding-bottom:.125rem}.py-1{padding-top:.25rem;padding-bottom:.25rem}.py-1\.5{padding-top:.375rem;padding-bottom:.375rem}.py-2{padding-top:.5rem;padding-bottom:.5rem}.py-2\.5{padding-top:.625rem;padding-bottom:.625rem}.py-3{padding-top:.75rem;padding-bottom:.75rem}.py-6{padding-top:1.5rem;padding-bottom:1.5rem}.pb-4{padding-bottom:1rem}.pb-8{padding-bottom:2rem}.pt-1{padding-top:.25rem}.pt-3{padding-top:.75rem}.pt-6{padding-top:1.5rem}.text-center{text-align:center}.text-right{text-align:right}.text-\[12\.5px\]{font-size:12.5px}.text-\[12px\]{font-size:12px}.text-\[13px\]{font-size:13px}.text-\[15px\]{font-size:15px}.text-\[16px\]{font-size:16px}.text-\[18px\]{font-size:18px}.text-\[22px\]{font-size:22px}.text-sm{font-size:.875rem;line-height:1.25rem}.text-xs{font-size:.75rem;line-height:1rem}.font-medium{font-weight:500}.font-normal{font-weight:400}.font-semibold{font-weight:600}.leading-relaxed{line-height:1.625}.leading-snug{line-height:1.375}.leading-tight{line-height:1.25}.tracking-tight{letter-spacing:-.025em}.text-\[\#30d158\]{--tw-text-opacity:1;color:rgb(48 209 88/var(--tw-text-opacity,1))}.text-\[\#ff6961\]{--tw-text-opacity:1;color:rgb(255 105 97/var(--tw-text-opacity,1))}.text-slate-200{--tw-text-opacity:1;color:rgb(229 229 234/var(--tw-text-opacity,1))}.text-slate-300{--tw-text-opacity:1;color:rgb(209 209 214/var(--tw-text-opacity,1))}.text-slate-400{--tw-text-opacity:1;color:rgb(174 174 178/var(--tw-text-opacity,1))}.text-slate-500{--tw-text-opacity:1;color:rgb(142 142 147/var(--tw-text-opacity,1))}.text-white{--tw-text-opacity:1;color:rgb(255 255 255/var(--tw-text-opacity,1))}.antialiased{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}.opacity-70{opacity:.7}.outline{outline-style:solid}.ring{--tw-ring-offset-shadow:var(--tw-ring-inset) 0 0 0 var(--tw-ring-offset-width) var(--tw-ring-offset-color);--tw-ring-shadow:var(--tw-ring-inset) 0 0 0 calc(3px + var(--tw-ring-offset-width)) var(--tw-ring-color);box-shadow:var(--tw-ring-offset-shadow),var(--tw-ring-shadow),var(--tw-shadow,0 0 #0000)}.blur{--tw-blur:blur(8px)}.blur,.filter{filter:var(--tw-blur) var(--tw-brightness) var(--tw-contrast) var(--tw-grayscale) var(--tw-hue-rotate) var(--tw-invert) var(--tw-saturate) var(--tw-sepia) var(--tw-drop-shadow)}.backdrop-blur-md{--tw-backdrop-blur:blur(12px)}.backdrop-blur-md,.backdrop-blur-sm{-webkit-backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia);backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia)}.backdrop-blur-sm{--tw-backdrop-blur:blur(4px)}.backdrop-filter{-webkit-backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia);backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia)}.transition{transition-property:color,background-color,border-color,text-decoration-color,fill,stroke,opacity,box-shadow,transform,filter,-webkit-backdrop-filter;transition-property:color,background-color,border-color,text-decoration-color,fill,stroke,opacity,box-shadow,transform,filter,backdrop-filter;transition-property:color,background-color,border-color,text-decoration-color,fill,stroke,opacity,box-shadow,transform,filter,backdrop-filter,-webkit-backdrop-filter;transition-timing-function:cubic-bezier(.4,0,.2,1);transition-duration:.15s}.transition-opacity{transition-property:opacity;transition-timing-function:cubic-bezier(.4,0,.2,1);transition-duration:.15s}.duration-200{transition-duration:.2s}.ease-in-out{transition-timing-function:cubic-bezier(.4,0,.2,1)}.ease-out{transition-timing-function:cubic-bezier(0,0,.2,1)}.hover\:bg-white\/10:hover{background-color:hsla(0,0%,100%,.1)}.hover\:bg-white\/5:hover{background-color:hsla(0,0%,100%,.05)}.hover\:text-white:hover{--tw-text-opacity:1;color:rgb(255 255 255/var(--tw-text-opacity,1))}.disabled\:cursor-default:disabled{cursor:default}.disabled\:opacity-40:disabled{opacity:.4}@media (min-width:640px){.sm\:col-span-1{grid-column:span 1/span 1}.sm\:block{display:block}.sm\:inline{display:inline}.sm\:h-\[300px\]{height:300px}.sm\:grid-cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}.sm\:grid-cols-5{grid-template-columns:repeat(5,minmax(0,1fr))}.sm\:flex-row{flex-direction:row}.sm\:p-5{padding:1.25rem}.sm\:p-8{padding:2rem}.sm\:px-5{padding-left:1.25rem;padding-right:1.25rem}.sm\:px-6{padding-left:1.5rem;padding-right:1.5rem}.sm\:px-8{padding-left:2rem;padding-right:2rem}.sm\:pt-7{padding-top:1.75rem}.sm\:text-\[24px\]{font-size:24px}.sm\:text-\[26px\]{font-size:26px}}@media (min-width:768px){.md\:sticky{position:sticky}.md\:top-4{top:1rem}.md\:order-1{order:1}.md\:order-2{order:2}.md\:col-span-5{grid-column:span 5/span 5}.md\:col-span-7{grid-column:span 7/span 7}.md\:h-\[320px\]{height:320px}.md\:grid-cols-12{grid-template-columns:repeat(12,minmax(0,1fr))}.md\:self-start{align-self:flex-start}}@media (min-width:1024px){.lg\:sticky{position:sticky}.lg\:top-0{top:0}.lg\:top-\[80px\]{top:80px}.lg\:order-2{order:2}.lg\:order-3{order:3}.lg\:w-auto{width:auto}.lg\:flex-nowrap{flex-wrap:nowrap}.lg\:gap-6{gap:1.5rem}.lg\:px-8{padding-left:2rem;padding-right:2rem}}@media (min-width:1280px){.xl\:col-span-2{grid-column:span 2/span 2}.xl\:col-span-3{grid-column:span 3/span 3}.xl\:col-span-4{grid-column:span 4/span 4}.xl\:col-span-8{grid-column:span 8/span 8}.xl\:h-\[340px\]{height:340px}.xl\:grid-cols-5{grid-template-columns:repeat(5,minmax(0,1fr))}}</style>
 </head>
 <body class="min-h-screen flex flex-col">
 
@@ -356,10 +382,10 @@
 
       <nav id="missionRail" class="seg rail order-3 lg:order-2 w-full lg:w-auto" role="tablist" aria-label="משימות">
         <span class="seg-thumb" aria-hidden="true"></span>
-        <button data-mission="1" role="tab" class="tab-btn active"><span class="tab-num mono">1</span><span>רבע גל</span><span id="check-m1" class="hidden rail-check" aria-label="הושלמה">✓</span></button>
-        <button data-mission="2" role="tab" class="tab-btn"><span class="tab-num mono">2</span><span>גדם יחיד</span><span id="check-m2" class="hidden rail-check" aria-label="הושלמה">✓</span></button>
-        <button data-mission="3" role="tab" class="tab-btn"><span class="tab-num mono">3</span><span>זוג גדמים</span><span id="check-m3" class="hidden rail-check" aria-label="הושלמה">✓</span></button>
-        <button data-mission="4" role="tab" class="tab-btn"><span class="tab-num mono">4</span><span>רשת L</span><span id="check-m4" class="hidden rail-check" aria-label="הושלמה">✓</span></button>
+        <button data-mission="1" role="tab" aria-controls="stage" class="tab-btn active"><span class="tab-num mono">1</span><span>רבע גל</span><span id="check-m1" class="hidden rail-check"><span aria-hidden="true">✓</span><span class="sr-only">הושלמה</span></span></button>
+        <button data-mission="2" role="tab" aria-controls="stage" class="tab-btn"><span class="tab-num mono">2</span><span>גדם יחיד</span><span id="check-m2" class="hidden rail-check"><span aria-hidden="true">✓</span><span class="sr-only">הושלמה</span></span></button>
+        <button data-mission="3" role="tab" aria-controls="stage" class="tab-btn"><span class="tab-num mono">3</span><span>זוג גדמים</span><span id="check-m3" class="hidden rail-check"><span aria-hidden="true">✓</span><span class="sr-only">הושלמה</span></span></button>
+        <button data-mission="4" role="tab" aria-controls="stage" class="tab-btn"><span class="tab-num mono">4</span><span>רשת L</span><span id="check-m4" class="hidden rail-check"><span aria-hidden="true">✓</span><span class="sr-only">הושלמה</span></span></button>
         <span id="missionProgressBadge" class="rail-count mono" aria-live="polite">0/4</span>
       </nav>
 
@@ -424,7 +450,7 @@
         <div class="flex gap-4 px-3.5 py-3"><dt class="w-20 shrink-0 font-medium text-white">תקועים?</dt><dd class="text-slate-400">"הראו לי" פותר צעד אחר צעד, וגם הוא מסיים את המשימה.</dd></div>
       </dl>
 
-      <div class="flex flex-wrap items-center justify-end gap-2.5">
+      <div class="brief-actions flex flex-wrap items-center justify-end gap-2.5">
         <button id="startWithAudioBtn" class="btn btn-secondary px-4 min-h-[44px] text-sm">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>
           <span>כניסה עם צליל</span>
@@ -783,7 +809,7 @@
       <div id="realCard" class="vna-panel rounded-2xl p-5 flex flex-col gap-3.5">
         <div class="flex items-center justify-between gap-2">
           <span class="eyebrow">בחירת פתרון</span>
-          <span class="text-[11px] text-slate-500">מחושב מהמודל, בזמן אמת</span>
+          <span class="text-[12px] text-slate-500">מחושב מהמודל, בזמן אמת</span>
         </div>
         <p class="text-[16px] font-semibold text-white leading-snug tracking-tight">יש יותר מפתרון אחד. מה הייתם בונים?</p>
         <div class="flex flex-col gap-1.5">
@@ -833,11 +859,11 @@
         </div>
       </dl>
 
-      <div class="vna-panel rounded-2xl p-4 sm:p-5 flex flex-col">
+      <div id="chartPanel" class="vna-panel rounded-2xl p-4 sm:p-5 flex flex-col">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
           <div class="flex items-center gap-2.5 flex-wrap">
             <h2 class="text-[15px] font-semibold text-white">דיאגרמת סמית'</h2>
-            <span id="chartModeBadge" class="mono text-[11px] text-slate-400 px-1.5 py-0.5 rounded-md bg-white/5">Z</span>
+            <span id="chartModeBadge" class="mono text-[12px] text-slate-400 px-1.5 py-0.5 rounded-md bg-white/5">Z</span>
             <span id="matchBadge" class="status-pill" role="status" aria-live="polite"><span class="dot"></span><span id="matchText">יעד: <span class="m">|\Gamma_{\mathrm{in}}| &lt; 0.05</span></span></span>
           </div>
           <button id="toggleZYBtn" class="btn btn-secondary px-3 min-h-[36px] text-[13px]">
@@ -850,26 +876,26 @@
           <canvas id="smithCanvas" class="w-full h-full block" role="img" aria-label="דיאגרמת סמית' עם נקודת העומס, נקודת הכניסה ומסלול התיאום"></canvas>
           <canvas id="smithFx" class="absolute inset-0 w-full h-full pointer-events-none" aria-hidden="true"></canvas>
 
-          <div class="absolute bottom-2.5 right-2.5 bg-black/60 backdrop-blur-sm border border-white/[0.07] rounded-lg px-2.5 py-1.5 text-[11px] text-slate-300 flex flex-wrap gap-x-3 gap-y-1 pointer-events-none max-w-[65%]">
+          <div class="absolute bottom-2.5 right-2.5 bg-black/70 border border-white/[0.07] rounded-lg px-2.5 py-1.5 text-[12px] text-slate-300 flex flex-wrap gap-x-3 gap-y-1 pointer-events-none max-w-[65%]">
             <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full inline-block" style="background:var(--t-load)"></span><span class="m">Z_L</span></span>
             <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full inline-block bg-white"></span><span class="m">Z_{\mathrm{in}}</span></span>
             <span class="flex items-center gap-1.5"><span class="inline-flex gap-0.5"><span class="swatch" style="background:var(--t1)"></span><span class="swatch" style="background:var(--t2)"></span></span>מסלול</span>
             <span id="legendUnit" class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full inline-block border border-[#30d158]"></span><span class="m">r=1</span></span>
           </div>
 
-          <div id="dragHint" class="hidden absolute top-2.5 left-2.5 bg-black/60 border border-white/10 text-slate-300 text-[11px] px-2.5 py-1 rounded-lg pointer-events-none">
+          <div id="dragHint" class="hidden absolute top-2.5 left-2.5 bg-black/60 border border-white/10 text-slate-300 text-[12px] px-2.5 py-1 rounded-lg pointer-events-none">
             גררו את העומס
           </div>
         </div>
       </div>
 
-      <div class="grid grid-cols-1 xl:grid-cols-5 gap-4">
+      <div id="scenePanels" class="grid grid-cols-1 xl:grid-cols-5 gap-4">
 
         <!-- The real circuit: transmitter, feed line, matching network, antenna. Same x axis as the standing wave below it. -->
         <div class="vna-panel rounded-2xl p-4 flex flex-col xl:col-span-3">
           <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
             <h3 class="text-[13px] font-semibold text-white">הקו האמיתי</h3>
-            <div class="flex items-center gap-3 text-[11px] text-slate-400">
+            <div class="flex items-center gap-3 text-[12px] text-slate-400">
               <span class="flex items-center gap-1"><span class="swatch bg-white"></span>גל יוצא</span>
               <span class="flex items-center gap-1"><span class="swatch" style="background:var(--t-load)"></span>החזרה</span>
               <span class="flex items-center gap-1"><span class="swatch" style="background:var(--bad)"></span>חום</span>
@@ -877,7 +903,7 @@
           </div>
           <div class="vna-screen rounded-xl h-[260px] w-full relative overflow-hidden">
             <canvas id="lineCanvas" class="w-full h-full block touch-none cursor-ew-resize" role="img" aria-label="המשדר, קו ההזנה, רשת התיאום והאנטנה, עם הגל העומד על הקו"></canvas>
-            <div id="probeHint" class="absolute top-2 left-1/2 -translate-x-1/2 bg-black/60 border border-white/10 text-slate-300 text-[11px] px-2.5 py-1 rounded-lg pointer-events-none transition-opacity duration-200">גררו לאורך הקו: הנקודה זזה גם בדיאגרמה</div>
+            <div id="probeHint" class="absolute top-2 left-1/2 -translate-x-1/2 bg-black/60 border border-white/10 text-slate-300 text-[12px] px-2.5 py-1 rounded-lg pointer-events-none transition-opacity duration-200">גררו לאורך הקו: הנקודה זזה גם בדיאגרמה</div>
           </div>
         </div>
 
@@ -888,7 +914,7 @@
           </div>
           <div class="vna-screen rounded-xl flex-1 min-h-[128px] w-full relative overflow-hidden">
             <canvas id="bwCanvas" class="absolute inset-0 w-full h-full block" aria-hidden="true"></canvas>
-            <div id="bwLegend" class="hidden absolute top-1.5 left-11 text-[11px] mono text-slate-400 flex gap-3 pointer-events-none">
+            <div id="bwLegend" class="hidden absolute top-1.5 left-11 text-[12px] mono text-slate-400 flex gap-3 pointer-events-none">
               <span>━ A</span>
               <span>┅ B</span>
             </div>
@@ -1457,8 +1483,9 @@
         canvasSize.set(e.target, { w: Math.max(1, Math.floor(e.contentRect.width)), h: Math.max(1, Math.floor(e.contentRect.height)) });
       }
     });
+    const canvasDpr = () => Math.min(window.devicePixelRatio || 1, document.documentElement.classList.contains('lite') ? 1.5 : 2);
     function setupCanvas(canvas) {
-      const dpr = window.devicePixelRatio || 1;
+      const dpr = canvasDpr();
       let size = canvasSize.get(canvas);
       if (!size) {
         const rect = canvas.getBoundingClientRect();
@@ -2340,19 +2367,19 @@
         panel.innerHTML = `
           <div class="grid grid-cols-2 gap-2 text-sm">
             <button id="m3_pre_solv" aria-pressed="${solv}" class="btn btn-secondary flex-col !gap-0 p-2 min-h-[48px] ${solv ? 'seg-on' : 'text-slate-400'}">
-              עומס פתיר<span class=\"text-[11px] font-normal opacity-70\">${tex('60-j80\\,\\Omega')}</span>
+              עומס פתיר<span class=\"text-[12px] font-normal opacity-70\">${tex('60-j80\\,\\Omega')}</span>
             </button>
             <button id="m3_pre_forb" aria-pressed="${!solv}" class="btn btn-secondary flex-col !gap-0 p-2 min-h-[48px] ${!solv ? 'seg-on' : 'text-slate-400'}">
-              עומס אסור<span class=\"text-[11px] font-normal opacity-70\">${tex('11.5-j7.7\\,\\Omega')}</span>
+              עומס אסור<span class=\"text-[12px] font-normal opacity-70\">${tex('11.5-j7.7\\,\\Omega')}</span>
             </button>
           </div>
           ${solv ? `
             <div class="grid grid-cols-2 gap-2 text-xs">
               <button id="m3_solA" class="btn btn-secondary flex-col !gap-0 py-1.5 px-2 min-h-[48px]">
-                <span>━ A · סרט רחב</span><span class=\"text-[11px] font-normal text-slate-400\">${tex('0.232\\lambda,\\ 0.100\\lambda')}</span>
+                <span>━ A · סרט רחב</span><span class=\"text-[12px] font-normal text-slate-400\">${tex('0.232\\lambda,\\ 0.100\\lambda')}</span>
               </button>
               <button id="m3_solB" class="btn btn-secondary flex-col !gap-0 py-1.5 px-2 min-h-[48px]">
-                <span>┅ B · סרט צר</span><span class=\"text-[11px] font-normal text-slate-400\">${tex('0.396\\lambda,\\ 0.454\\lambda')}</span>
+                <span>┅ B · סרט צר</span><span class=\"text-[12px] font-normal text-slate-400\">${tex('0.396\\lambda,\\ 0.454\\lambda')}</span>
               </button>
             </div>
           ` : ''}
@@ -2378,7 +2405,7 @@
       else if (m === 4) {
         const numField = (id, label, val, min, max, step) => `
           <label class="flex flex-col gap-1">
-            <span class="text-[11px] text-slate-500">${label}</span>
+            <span class="text-[12px] text-slate-500">${label}</span>
             <input id="${id}" type="number" inputmode="decimal" min="${min}" max="${max}" step="${step}" value="${val}" class="mono bg-[#1c1d21] border border-white/10 rounded-lg px-2 py-1.5 min-h-[36px] text-white text-sm" />
           </label>`;
         panel.innerHTML = `
@@ -2518,7 +2545,10 @@
         const on = parseInt(b.dataset.mission) === num;
         b.classList.toggle('active', on);
         b.setAttribute('aria-selected', on);
+        b.tabIndex = on ? 0 : -1;
       });
+      // The mission lives in the URL, so a reload or a shared link opens the same one
+      if (location.hash !== '#m' + num) history.replaceState(null, '', '#m' + num);
       document.getElementById('missionTitle').textContent = missionMeta[num].title;
       rich(document.getElementById('missionProblem'), missionMeta[num].problem);
       rich(document.getElementById('missionTask'), missionMeta[num].task);
@@ -2634,9 +2664,14 @@
     renderAudioButton();
 
     // Modals: fade + scale, Escape closes, focus moves in and comes back
-    let lastFocus = null;
+    let lastFocus = null, pagePaused = false;
+    const pageParts = () => [document.getElementById('topBar'), document.getElementById('stage')];
+    const anyModalOpen = () => [...document.querySelectorAll('.modal-backdrop')].some((m) => !m.classList.contains('is-closed'));
     function openModal(el, focusId) {
       lastFocus = document.activeElement;
+      pageParts().forEach((p) => { p.inert = true; });
+      pagePaused = true;
+      document.querySelectorAll('.amb').forEach((a) => { a.style.animationPlayState = 'paused'; });
       el.inert = false;
       el.classList.remove('is-closed');
       const f = document.getElementById(focusId);
@@ -2645,13 +2680,18 @@
     function closeModal(el) {
       el.classList.add('is-closed');
       el.inert = true;
+      if (!anyModalOpen()) {
+        pageParts().forEach((p) => { p.inert = false; });
+        pagePaused = false;
+        document.querySelectorAll('.amb').forEach((a) => { a.style.animationPlayState = ''; });
+      }
       if (lastFocus && document.contains(lastFocus)) lastFocus.focus({ preventScroll: true });
     }
 
     const briefingModal = document.getElementById('briefingModal');
     const completionModal = document.getElementById('completionModal');
     completionModal.inert = true;
-    const closeBriefing = () => { closeModal(briefingModal); enterStage(); };
+    const closeBriefing = () => { closeModal(briefingModal); enterStage(); store.set('briefed', true); };
 
     document.getElementById('openBriefingBtn').addEventListener('click', () => { openModal(briefingModal, 'startSilentBtn'); revealWords(document.getElementById('briefingTitle')); });
     document.getElementById('closeBriefingTopBtn').addEventListener('click', closeBriefing);
@@ -2699,6 +2739,20 @@
     document.querySelectorAll('.guide-tab').forEach((b) => {
       b.addEventListener('click', () => showGuideTab(parseInt(b.dataset.guide)));
     });
+    // Arrow keys move between tabs. The page is RTL, so Left is the next tab.
+    function tabKeys(tabs, activate) {
+      tabs.forEach((t, i) => t.addEventListener('keydown', (e) => {
+        const n = tabs.length;
+        const j = e.key === 'ArrowLeft' ? (i + 1) % n : e.key === 'ArrowRight' ? (i - 1 + n) % n
+          : e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : -1;
+        if (j < 0) return;
+        e.preventDefault();
+        activate(tabs[j]);
+        tabs[j].focus();
+      }));
+    }
+    tabKeys([...document.querySelectorAll('.guide-tab')], (t) => showGuideTab(parseInt(t.dataset.guide)));
+    tabKeys([...document.querySelectorAll('.tab-btn[data-mission]')], (t) => selectMission(parseInt(t.dataset.mission)));
     document.getElementById('openGuideBtn').addEventListener('click', () => openGuide(0));
     document.getElementById('missionTheoryBtn').addEventListener('click', () => openGuide(state.mission));
     document.getElementById('closeGuideBtn').addEventListener('click', closeGuide);
@@ -2720,9 +2774,28 @@
       else if (!completionModal.classList.contains('is-closed')) closeCompletion();
     });
 
+    // Saved progress. Storage can be unavailable (private mode, file:// in some browsers): then it just isn't kept.
+    const store = {
+      get(k) { try { return JSON.parse(localStorage.getItem('rfvna.' + k)); } catch { return null; } },
+      set(k, v) { try { localStorage.setItem('rfvna.' + k, JSON.stringify(v)); } catch { /* not kept */ } },
+    };
+    function showMissionDone(missionNum) {
+      document.getElementById('check-m' + missionNum)?.classList.remove('hidden');
+      const count = state.completedMissions.size;
+      const progBadge = document.getElementById('missionProgressBadge');
+      progBadge.textContent = `${count}/4`;
+      progBadge.classList.toggle('done', count === 4);
+    }
+    function restoreProgress() {
+      const done = store.get('done');
+      if (!Array.isArray(done)) return;
+      done.filter((n) => n >= 1 && n <= 4).forEach((n) => { state.completedMissions.add(n); showMissionDone(n); });
+      if (state.completedMissions.size === 4) state.completionModalShown = true;
+    }
     function markMissionCompleted(missionNum) {
       if (state.completedMissions.has(missionNum)) return;
       state.completedMissions.add(missionNum);
+      store.set('done', [...state.completedMissions]);
       const checkEl = document.getElementById('check-m' + missionNum);
       if (checkEl) { checkEl.classList.remove('hidden'); replay(checkEl, 'check-pop'); }
       spawnBurst(document.querySelector(`.tab-btn[data-mission="${missionNum}"]`));
@@ -2791,16 +2864,23 @@
     // 8. MAIN ANIMATION & RENDER LOOP
     // =========================================================================
     let wasMatched = false;
-    let lastStatusKey = '';
+    let lastStatusKey = '', lastForbiddenKey = '';
     let wasForbidden = false;
 
+    // The frame loop calls this every frame: write to the DOM only when a value actually changes.
+    const shown = {};
+    function setText(id, text) {
+      if (shown[id] === text) return;
+      shown[id] = text;
+      document.getElementById(id).textContent = text;
+    }
     function updateReadouts(res) {
-      document.getElementById('readGammaMag').textContent = res.gMag.toFixed(3);
-      document.getElementById('readGammaAng').textContent = res.gAng.toFixed(1) + '°';
-      document.getElementById('readVswr').textContent = res.vswr > 99 ? '∞' : res.vswr.toFixed(2);
-      document.getElementById('readEff').textContent = res.eff.toFixed(1) + '%';
-      document.getElementById('readZin').textContent = C.fmt(res.Zin, 1);
-      document.getElementById('readZinNorm').textContent = C.fmt(res.zinNorm, 2);
+      setText('readGammaMag', res.gMag.toFixed(3));
+      setText('readGammaAng', res.gAng.toFixed(1) + '°');
+      setText('readVswr', res.vswr > 99 ? '∞' : res.vswr.toFixed(2));
+      setText('readEff', res.eff.toFixed(1) + '%');
+      setText('readZin', C.fmt(res.Zin, 1));
+      setText('readZinNorm', C.fmt(res.zinNorm, 2));
 
       // A real match: low reflection without line loss doing the work, and the load wasn't
       // simply moved to the center in Mission 4.
@@ -2822,7 +2902,7 @@
         }
         lastStatusKey = statusKey;
       }
-      document.getElementById('readGammaMag').style.color = matched ? 'var(--ok)' : '';
+      if (matched !== wasMatched) document.getElementById('readGammaMag').style.color = matched ? 'var(--ok)' : '';
       updateAmbient(res.gMag, matched);
       wasMatched = matched;
 
@@ -2838,8 +2918,12 @@
         fAlert.classList.remove('hidden');
         if (!wasForbidden) replay(fAlert);
         const f = res.forbiddenInfo;
-        document.getElementById('forbiddenAlertText').innerHTML =
-          `ב-${tex(`d = ${f.d.toFixed(3)}\\lambda`)} מותר עד ${tex(`g = ${f.gMax.toFixed(2)}`)}, אבל לעומס ${tex(`g = ${f.gLoad.toFixed(2)}`)}. הקטינו את ${tex('d')}.`;
+        const fKey = [f.d.toFixed(3), f.gMax.toFixed(2), f.gLoad.toFixed(2)].join('|');
+        if (fKey !== lastForbiddenKey) {
+          lastForbiddenKey = fKey;
+          document.getElementById('forbiddenAlertText').innerHTML =
+            `ב-${tex(`d = ${f.d.toFixed(3)}\\lambda`)} מותר עד ${tex(`g = ${f.gMax.toFixed(2)}`)}, אבל לעומס ${tex(`g = ${f.gLoad.toFixed(2)}`)}. הקטינו את ${tex('d')}.`;
+        }
       } else {
         fAlert.classList.add('hidden');
       }
@@ -2905,12 +2989,15 @@
 
     // Ambient light follows the reflection: warm while it reflects, green once matched
     const ambientEl = document.getElementById('ambient');
-    let lastMis = -1;
+    let lastMis = -1, lastOk = null;
     function updateAmbient(gMag, matched) {
       const mis = Math.min(1, gMag / 0.5);
       if (Math.abs(mis - lastMis) > 0.01) { ambientEl.style.setProperty('--mis', mis.toFixed(3)); lastMis = mis; }
-      ambientEl.style.setProperty('--okv', matched ? '1' : '0');
-      document.getElementById('readGammaTile').classList.toggle('lit', matched);
+      if (matched !== lastOk) {
+        lastOk = matched;
+        ambientEl.style.setProperty('--okv', matched ? '1' : '0');
+        document.getElementById('readGammaTile').classList.toggle('lit', matched);
+      }
     }
 
     // Smith chart overlay: a halo on Z_in that grows with |Γ|, a shockwave and lock-on brackets at a match
@@ -2993,7 +3080,7 @@
     }
     function renderBurst(dt) {
       if (!burst.parts.length && !burst.dirty) return;
-      const dpr = window.devicePixelRatio || 1;
+      const dpr = canvasDpr();
       const W = window.innerWidth, H = window.innerHeight;
       if (fxCanvas.width !== Math.floor(W * dpr) || fxCanvas.height !== Math.floor(H * dpr)) {
         fxCanvas.width = Math.floor(W * dpr); fxCanvas.height = Math.floor(H * dpr);
@@ -3206,7 +3293,7 @@
             <span class="cand-params">${c.mine ? 'העיצוב שלכם' : tex(c.tx)}${c.sub ? ` <span class="text-slate-400 text-[12px]">· ${c.sub}</span>` : ''}</span>
             ${isWin ? '<span class="cand-badge">✓ מתאים לדרישה</span>' : ''}
             ${isSame ? '<span class="cand-badge" style="color:var(--t2)">● על המעגל</span>' : ''}
-            ${c.mine ? '' : `<button class="btn btn-secondary cand-load" data-cand="${i - (mineM ? 1 : 0)}">טען</button>`}
+            ${c.mine ? '' : `<button class="btn btn-secondary cand-load" data-cand="${i - (mineM ? 1 : 0)}" aria-label="טען פתרון ${c.tag}">טען</button>`}
           </div>
           <div class="cand-metrics">
             <div><span>רוחב סרט</span><b${mark(Math.abs(c.M.bw - best.bw) < 1e-6)}>${fmtBW(c.M.bw)}</b></div>
@@ -3283,9 +3370,13 @@
       const bSig = [state.mission, mState, state.freqRatio, sz(bwCanvasEl)].join('|');
       if (bSig !== bwSig) { renderBandwidthGraph(res); bwSig = bSig; }
 
-      renderLineScene(res);
-      renderAudioVis(res);
-      renderSmithFx(res, now / 1000, dt);
+      // Under an open dialog the page is blurred and inert: skip its animated canvases, so the
+      // dialog's backdrop blur has nothing changing to re-render.
+      if (!pagePaused) {
+        renderLineScene(res);
+        renderAudioVis(res);
+        renderSmithFx(res, now / 1000, dt);
+      }
       renderBurst(dt);
       updateCompare(res);
 
@@ -3297,7 +3388,19 @@
       const lc = document.getElementById('lineCanvas');
       const hint = document.getElementById('probeHint');
       lc.tabIndex = 0;
-      lc.setAttribute('aria-label', lc.getAttribute('aria-label') + '. חצים ימינה ושמאלה מזיזים את הגשש לאורך הקו.');
+      lc.setAttribute('role', 'slider');
+      lc.setAttribute('aria-orientation', 'horizontal');
+      lc.setAttribute('aria-valuemin', '0');
+      lc.setAttribute('aria-valuemax', '100');
+      lc.setAttribute('aria-label', 'גשש על הקו: המשדר, קו ההזנה, רשת התיאום והאנטנה. חצים ימינה ושמאלה מזיזים אותו, והנקודה זזה גם בדיאגרמה.');
+      const announce = () => {
+        const v = String(Math.round(scene.probeU * 100));
+        if (lc.getAttribute('aria-valuenow') !== v) {
+          lc.setAttribute('aria-valuenow', v);
+          lc.setAttribute('aria-valuetext', `${v}% מהדרך מרשת התיאום אל המשדר`);
+        }
+      };
+      announce();
       const used = () => {
         if (!scene.probeUsed) { scene.probeUsed = true; hint.style.opacity = '0'; }
       };
@@ -3307,6 +3410,7 @@
         scene.probeU = Math.min(1, Math.max(0, (clientX - r.left - g.xNet) / (g.xSrc - g.xNet)));
         scene.probeTarget = 1;
         used();
+        announce();
       };
       lc.addEventListener('pointerdown', (e) => {
         if (scene.probeDragging) return; // one pointer at a time
@@ -3333,19 +3437,53 @@
         scene.probeU = Math.min(1, Math.max(0, scene.probeU + (e.key === 'ArrowRight' ? 0.01 : -0.01)));
         scene.probeTarget = 1;
         used();
+        announce();
       });
       lc.addEventListener('focus', () => { scene.probeTarget = 1; });
       lc.addEventListener('blur', () => { if (!scene.probeDragging) scene.probeTarget = 0; });
     })();
 
+    // Slow machine? If frames run long for a sustained stretch, switch to lite mode: no moving
+    // ambient light, no backdrop blur, lighter canvases. Everything still works and looks nearly the same.
+    function watchFrameRate() {
+      const deltas = [];
+      let prev = 0, skip = 30; // ignore the entrance frames
+      function tick(t) {
+        if (document.hidden) { prev = 0; return requestAnimationFrame(tick); }
+        if (prev && skip-- <= 0) deltas.push(t - prev);
+        prev = t;
+        if (deltas.length < 120) return requestAnimationFrame(tick);
+        deltas.sort((a, b) => a - b);
+        if (deltas[60] > 26) document.documentElement.classList.add('lite'); // median under ~38 fps
+      }
+      requestAnimationFrame(tick);
+    }
+
     window.onload = function () {
       renderMath();
-      revealWords(document.getElementById('briefingTitle'));
-      selectMission(1);
+      restoreProgress();
+      const fromUrl = parseInt((location.hash.match(/^#m([1-4])$/) || [])[1]);
+      selectMission(fromUrl || 1);
+      if (store.get('briefed')) {
+        // Returning visitor: straight to the lab. The briefing stays one tap away in the top bar.
+        briefingModal.classList.add('is-closed');
+        briefingModal.inert = true;
+        enterStage();
+      } else {
+        pageParts().forEach((p) => { p.inert = true; });
+        pagePaused = true;
+        document.querySelectorAll('.amb').forEach((a) => { a.style.animationPlayState = 'paused'; });
+        revealWords(document.getElementById('briefingTitle'));
+        document.getElementById('startSilentBtn').focus({ preventScroll: true });
+      }
       document.querySelectorAll('.seg').forEach(placeThumb);
-      document.getElementById('startSilentBtn').focus({ preventScroll: true });
       requestAnimationFrame(animate);
+      watchFrameRate();
     };
+    window.addEventListener('hashchange', () => {
+      const n = parseInt((location.hash.match(/^#m([1-4])$/) || [])[1]);
+      if (n && n !== state.mission) selectMission(n);
+    });
   </script>
 </body>
 </html>
