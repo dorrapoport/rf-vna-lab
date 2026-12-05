@@ -1,0 +1,2836 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="dark" />
+  <title>RF VNA Lab — מעבדת סמית' ותיאום עכבות</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    // One neutral graphite scale for all chrome. Color is reserved for data traces and status.
+    tailwind.config = { theme: { extend: { colors: { slate: {
+      50: '#fafafa', 100: '#f4f4f5', 200: '#e4e4e7', 300: '#d4d4d8', 400: '#a1a1aa',
+      500: '#8e8e96', 600: '#52525b', 700: '#3a3b40', 800: '#26272b', 900: '#1c1d21', 950: '#0b0c0e'
+    } } } } };
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous" />
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    /* ---------- Tokens ----------
+       Chrome is neutral graphite, like an instrument bezel. Color appears only where it means something:
+       traces on the screens (each matches the slider that draws it) and status (green = target/match, red = forbidden). */
+    :root {
+      --bg: #0b0c0e;        /* page */
+      --surface: #141518;   /* panels            label-2 on it: 7.1:1 */
+      --surface-2: #1c1d21; /* raised controls   label-2 on it: 6.6:1 */
+      --screen: #08090a;    /* instrument screens */
+      --hairline: rgba(255, 255, 255, 0.07);
+      --hairline-strong: rgba(255, 255, 255, 0.14);
+      --label: #f4f4f5;     /* 16.6:1 on surface */
+      --label-2: #a1a1aa;   /* 7.1:1 */
+      --label-3: #8e8e96;   /* 5.6:1, smallest captions */
+      --tint: #0a84ff;      /* focus ring and native controls only */
+      --ok: #30d158;        /* target / matched, 9.0:1 */
+      --bad: #ff6961;       /* forbidden, 6.5:1 */
+      --t-load: #ff6ac1;    /* Z_L and everything reflected from it, 7.0:1 */
+      --t1: #ffb340;        /* trace 1: movement along a line (d, l₃, shunt) */
+      --t2: #5ac8fa;        /* trace 2: stub / transformer / series */
+      --t3: #bf8cff;        /* trace 3: first stub in mission 3 */
+      --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+      --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--label);
+      font-family: 'Heebo', system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: clip;
+    }
+    .mono {
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      font-variant-numeric: tabular-nums;
+      direction: ltr;
+      unicode-bidi: isolate;
+      white-space: nowrap; /* a formula never breaks across lines */
+    }
+    .mono sub, sub.s { font-size: 0.72em; vertical-align: -0.28em; line-height: 0; }
+    .num { font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+
+    .vna-panel {
+      background: var(--surface);
+      border: 1px solid var(--hairline);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
+    }
+    .vna-screen {
+      background: var(--screen);
+      border: 1px solid var(--hairline);
+    }
+    .eyebrow { font-size: 11px; font-weight: 500; color: var(--label-3); letter-spacing: 0.02em; }
+
+    /* ---------- Buttons: one primary style, one secondary ---------- */
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      border-radius: 10px; font-weight: 600; cursor: pointer; white-space: nowrap;
+      transition: transform 160ms var(--ease-out), background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+    }
+    .btn-primary { background: #f4f4f5; color: #0b0c0e; }
+    .btn-secondary { background: var(--surface-2); color: var(--label); border: 1px solid var(--hairline-strong); }
+    @media (hover: hover) and (pointer: fine) {
+      .btn-primary:hover { background: #ffffff; }
+      .btn-secondary:hover { background: #26272b; }
+    }
+    .btn svg { width: 16px; height: 16px; flex-shrink: 0; }
+    .seg-on { background: #f4f4f5 !important; color: #0b0c0e !important; border-color: transparent !important; }
+
+    .tab-btn {
+      background: rgba(255, 255, 255, 0.025);
+      transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease, transform 160ms var(--ease-out);
+      color: var(--label-2);
+    }
+    @media (hover: hover) and (pointer: fine) {
+      .tab-btn:not(.active):hover { background: rgba(255, 255, 255, 0.05); color: var(--label); }
+    }
+    .tab-btn.active {
+      background: var(--surface-2);
+      border-color: var(--hairline-strong);
+      color: var(--label);
+    }
+    .tab-num {
+      display: inline-flex; width: 20px; height: 20px; border-radius: 6px; align-items: center; justify-content: center;
+      font-size: 11px; background: rgba(255, 255, 255, 0.06); color: var(--label-2);
+    }
+    .tab-btn.active .tab-num { background: #f4f4f5; color: #0b0c0e; }
+
+    button:active:not(:disabled) { transform: scale(0.97); }
+    button { transition: transform 160ms var(--ease-out), background-color 150ms ease, border-color 150ms ease, color 150ms ease; }
+    button:focus-visible, input:focus-visible, label:focus-within {
+      outline: 2px solid var(--tint);
+      outline-offset: 2px;
+    }
+    input[type="checkbox"] { accent-color: var(--tint); }
+
+    /* ---------- Sliders: thumb and filled track take the color of the trace they draw ---------- */
+    input[type="range"] {
+      --c: #f4f4f5; --p: 50%;
+      -webkit-appearance: none; appearance: none;
+      width: 100%; height: 4px; border-radius: 999px; outline: none; direction: ltr;
+      background: linear-gradient(to right, var(--c) 0 var(--p), #2e2f34 var(--p) 100%);
+    }
+    input[type="range"].t1 { --c: var(--t1); }
+    input[type="range"].t2 { --c: var(--t2); }
+    input[type="range"].t3 { --c: var(--t3); }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none; appearance: none;
+      width: 18px; height: 18px; border-radius: 50%;
+      background: #f4f4f5; border: 4px solid var(--c);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
+      cursor: pointer;
+      transition: transform 120ms var(--ease-out);
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 18px; height: 18px; border-radius: 50%;
+      background: #f4f4f5; border: 4px solid var(--c); cursor: pointer;
+    }
+    @media (hover: hover) and (pointer: fine) {
+      input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.12); }
+    }
+    .swatch { width: 10px; height: 3px; border-radius: 2px; display: inline-block; flex-shrink: 0; }
+
+    /* ---------- Status pill (near the chart, where the change happens) ---------- */
+    .status-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 500;
+      background: rgba(255, 255, 255, 0.05); color: var(--label-2); border: 1px solid var(--hairline);
+      transition: background-color 200ms ease, color 200ms ease, border-color 200ms ease;
+    }
+    .status-pill .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+    .status-pill.ok { background: rgba(48, 209, 88, 0.12); color: var(--ok); border-color: rgba(48, 209, 88, 0.35); }
+    .status-pill.warn { background: rgba(255, 105, 97, 0.10); color: var(--bad); border-color: rgba(255, 105, 97, 0.30); }
+
+    /* ---------- Motion ---------- */
+    .pulse-emerald { animation: pulseOk 1.6s ease-out 2; }
+    @keyframes pulseOk {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(48, 209, 88, 0.45); }
+      50% { box-shadow: 0 0 0 8px rgba(48, 209, 88, 0); }
+    }
+    .modal-backdrop { opacity: 1; transition: opacity 220ms ease; }
+    .modal-backdrop > .modal-card {
+      opacity: 1; transform: scale(1);
+      transition: opacity 240ms var(--ease-out), transform 240ms var(--ease-out);
+    }
+    .modal-backdrop.is-closed { opacity: 0; pointer-events: none; transition-duration: 160ms; }
+    .modal-backdrop.is-closed > .modal-card { opacity: 0; transform: scale(0.96); transition-duration: 160ms; }
+    .modal-card {
+      background: #17181b;
+      border: 1px solid var(--hairline-strong);
+      box-shadow: 0 30px 80px -20px rgba(0, 0, 0, 0.8);
+    }
+    .appear { animation: appear 200ms var(--ease-out); }
+    @keyframes appear { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+    .check-pop { animation: checkPop 360ms var(--ease-out); }
+    @keyframes checkPop { from { opacity: 0; transform: scale(0.6); } to { opacity: 1; transform: scale(1); } }
+    @media (prefers-reduced-motion: reduce) {
+      button:active:not(:disabled) { transform: none; }
+      .modal-backdrop > .modal-card, .modal-backdrop.is-closed > .modal-card { transform: none; }
+      .appear, .check-pop { animation: fadeOnly 150ms ease; }
+      .pulse-emerald { animation: none; }
+      @keyframes fadeOnly { from { opacity: 0; } to { opacity: 1; } }
+    }
+    @media (prefers-reduced-transparency: reduce) {
+      .backdrop-blur-sm, .backdrop-blur-md { backdrop-filter: none !important; }
+    }
+    @media (prefers-contrast: more) {
+      :root { --hairline: rgba(255, 255, 255, 0.22); --hairline-strong: rgba(255, 255, 255, 0.4); --label-2: #d4d4d8; --label-3: #c4c4ca; }
+    }
+
+    /* ---------- Guide: short theory chapters, same tokens as the instrument ---------- */
+    .guide-panel { display: flex; flex-direction: column; gap: 20px; }
+    .guide-panel[hidden] { display: none; }
+    .g-lead { font-size: 15px; line-height: 1.75; color: #d4d4d8; }
+    .guide-sec { display: flex; flex-direction: column; gap: 8px; }
+    .guide-sec h4 { font-size: 15px; font-weight: 600; color: var(--label); letter-spacing: -0.01em; display: flex; align-items: baseline; gap: 8px; }
+    .guide-sec h4 .sec-n { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--label-3); font-weight: 500; }
+    .guide-sec p, .guide-sec li { font-size: 14px; line-height: 1.8; color: #c4c4ca; }
+    .guide-sec strong { color: var(--label); font-weight: 600; }
+    /* Math: KaTeX, always an isolated LTR run inside Hebrew text */
+    .katex { direction: ltr; unicode-bidi: isolate; font-size: 1.08em; }
+    .m { white-space: nowrap; }
+    #guideModal .katex { color: var(--label); }
+    .eq {
+      background: var(--screen); border: 1px solid var(--hairline); border-radius: 12px;
+      padding: 12px 16px; overflow-x: auto; overflow-y: hidden; direction: ltr; text-align: center; color: var(--label);
+    }
+    .eq .katex-display { margin: 0; }
+    .eq .katex { font-size: 1.12em; }
+    .g-steps { display: flex; flex-direction: column; gap: 8px; counter-reset: gstep; }
+    .g-steps > li { display: flex; gap: 10px; align-items: flex-start; }
+    .g-steps > li::before {
+      counter-increment: gstep; content: counter(gstep);
+      display: inline-flex; width: 20px; height: 20px; border-radius: 6px; align-items: center; justify-content: center; flex-shrink: 0;
+      font-family: 'JetBrains Mono', monospace; font-size: 11px; background: rgba(255, 255, 255, 0.06); color: var(--label-2); margin-top: 4px;
+    }
+    .g-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+    .g-table th { text-align: right; font-weight: 500; color: var(--label-3); font-size: 11px; padding: 8px 12px; border-bottom: 1px solid var(--hairline-strong); }
+    .g-table td { padding: 9px 12px; border-bottom: 1px solid var(--hairline); color: #c4c4ca; vertical-align: middle; line-height: 1.6; }
+    .g-table td:first-child { color: var(--label); font-weight: 500; white-space: nowrap; }
+    .g-table tr:last-child td { border-bottom: 0; }
+    .g-note { border-radius: 12px; padding: 11px 14px; font-size: 13.5px; line-height: 1.75; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--hairline); color: #c4c4ca; }
+    .g-note b { color: var(--label); font-weight: 600; }
+    .g-note.warn { background: rgba(255, 105, 97, 0.07); border-color: rgba(255, 105, 97, 0.25); }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: var(--bg); }
+    ::-webkit-scrollbar-thumb { background: #3a3b40; border-radius: 3px; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- ==================== TOP BAR: BRAND, AUDIO, LIVE READOUTS ==================== -->
+  <header class="lg:sticky lg:top-0 z-30 border-b border-white/[0.07] bg-[#0b0c0e]/85 backdrop-blur-md px-4 sm:px-6 py-3">
+    <div class="max-w-[1640px] mx-auto flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3.5">
+
+      <div class="flex flex-wrap items-center justify-between lg:justify-start gap-3">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-[10px] bg-[#1c1d21] border border-white/10 flex items-center justify-center shrink-0">
+            <svg class="w-5 h-5 text-slate-100" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+              <circle cx="12" cy="12" r="9"/>
+              <path d="M3 12h18"/>
+              <circle cx="16.5" cy="12" r="4.5"/>
+              <circle cx="14" cy="12" r="7" opacity=".5"/>
+            </svg>
+          </div>
+          <div>
+            <h1 class="text-[15px] font-semibold tracking-tight text-white leading-tight">RF VNA Lab</h1>
+            <div class="text-xs text-slate-400">תיאום עכבות בדיאגרמת סמית'</div>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button id="audioToggleBtn" aria-pressed="false" class="btn btn-secondary px-3 min-h-[36px] text-[13px]">
+            <span id="audioIcon" aria-hidden="true"></span>
+            <span id="audioLabel">צליל</span>
+          </button>
+          <button id="openBriefingBtn" class="btn btn-secondary px-3 min-h-[36px] text-[13px]">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
+            <span>תדריך</span>
+          </button>
+          <button id="openGuideBtn" class="btn btn-secondary px-3 min-h-[36px] text-[13px]">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5z"/><path d="M20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5a1.5 1.5 0 0 0 1.5-1.5z"/></svg>
+            <span>מדריך</span>
+          </button>
+        </div>
+
+        <div class="vna-screen rounded-[10px] overflow-hidden h-9 w-32 sm:w-40 relative shrink-0" aria-hidden="true">
+          <canvas id="audioVisCanvas" class="w-full h-full block"></canvas>
+        </div>
+      </div>
+
+      <!-- Live readouts: |Γ_in| leads; the rest are supporting numbers -->
+      <dl class="grid grid-cols-3 sm:grid-cols-6 gap-px bg-white/[0.07] rounded-xl overflow-hidden border border-white/[0.07] text-center">
+        <div id="readGammaTile" class="bg-[#141518] px-3 py-1.5">
+          <dt class="text-[11px] text-slate-400"><span class="m">|\Gamma_{\mathrm{in}}|</span></dt>
+          <dd id="readGammaMag" class="mono text-[15px] font-semibold text-white">0.000</dd>
+        </div>
+        <div class="bg-[#141518] px-3 py-1.5">
+          <dt class="text-[11px] text-slate-400">VSWR</dt>
+          <dd id="readVswr" class="mono text-[15px] font-medium text-slate-200">1.00</dd>
+        </div>
+        <div class="bg-[#141518] px-3 py-1.5">
+          <dt class="text-[11px] text-slate-400" title="חלק ההספק שמגיע לעומס, כולל הפסדי קו">הספק לעומס</dt>
+          <dd id="readEff" class="mono text-[15px] font-medium text-slate-200">100.0%</dd>
+        </div>
+        <div class="bg-[#141518] px-3 py-1.5">
+          <dt class="text-[11px] text-slate-400"><span class="m">\angle\Gamma_{\mathrm{in}}</span></dt>
+          <dd id="readGammaAng" class="mono text-[15px] font-medium text-slate-200">0.0°</dd>
+        </div>
+        <div class="bg-[#141518] px-3 py-1.5">
+          <dt class="text-[11px] text-slate-400"><span class="m">Z_{\mathrm{in}}\;[\Omega]</span></dt>
+          <dd id="readZin" class="mono text-[13px] font-medium text-slate-200 mt-0.5">50.0+j0.0</dd>
+        </div>
+        <div class="bg-[#141518] px-3 py-1.5">
+          <dt class="text-[11px] text-slate-400"><span class="m">\bar z_{\mathrm{in}}</span></dt>
+          <dd id="readZinNorm" class="mono text-[13px] font-medium text-slate-200 mt-0.5">1.00+j0.00</dd>
+        </div>
+      </dl>
+    </div>
+  </header>
+
+  <!-- ==================== BRIEFING ==================== -->
+  <div id="briefingModal" role="dialog" aria-modal="true" aria-labelledby="briefingTitle" class="modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-3 sm:p-5 overflow-y-auto">
+    <div class="modal-card rounded-[22px] max-w-2xl w-full p-6 sm:p-8 my-auto flex flex-col gap-5 max-h-[92vh] overflow-y-auto">
+
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <div class="eyebrow mb-1.5">Orion RF Systems · שבוע ראשון בצוות ה-RF</div>
+          <h2 id="briefingTitle" class="text-[22px] sm:text-[26px] font-semibold text-white leading-tight tracking-tight">ההזדמנות שלכם להוכיח את עצמכם</h2>
+        </div>
+        <button id="closeBriefingTopBtn" aria-label="סגור" class="text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 rounded-full w-9 h-9 text-sm cursor-pointer shrink-0">✕</button>
+      </div>
+
+      <div class="flex flex-col gap-3 text-[15px] text-slate-300 leading-relaxed">
+        <p>אחרי חודשים של ראיונות התקבלתם למשרת סטודנט בצוות ה-RF של Orion. זה השבוע הראשון, וראש הצוות כבר נכנס למעבדה עם המשימה האמיתית הראשונה שלכם.</p>
+        <p class="text-white">שידור הניסוי של החברה משובש מהחזרות, והדמו להנהלה קרוב. תקנו אותו כמו מהנדסי RF, ותראו שמגיע לכם להיות כאן.</p>
+      </div>
+
+      <div class="rounded-2xl bg-white/[0.03] border border-white/[0.07] p-4">
+        <div class="flex items-baseline justify-between gap-3 mb-3">
+          <span class="text-sm font-semibold text-white">ארבע תקלות על השולחן</span>
+          <span class="text-xs text-slate-400">יעד בכל אחת: <span class="m text-[#30d158]">|\Gamma_{\mathrm{in}}| &lt; 0.05</span></span>
+        </div>
+        <ol class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm">
+          <li class="flex gap-2.5 items-start"><span class="tab-num mono shrink-0">1</span><span class="text-slate-300"><span class="text-white">רבע גל</span> · אנטנה מרוכבת על שנאי <span class="m">\lambda/4</span></span></li>
+          <li class="flex gap-2.5 items-start"><span class="tab-num mono shrink-0">2</span><span class="text-slate-300"><span class="text-white">גדם יחיד</span> · תיאום עם גדם במקביל</span></li>
+          <li class="flex gap-2.5 items-start"><span class="tab-num mono shrink-0">3</span><span class="text-slate-300"><span class="text-white">זוג גדמים</span> · ומתי אין פתרון בכלל</span></li>
+          <li class="flex gap-2.5 items-start"><span class="tab-num mono shrink-0">4</span><span class="text-slate-300"><span class="text-white">רשת L והפסדים</span> · תיאום חופשי, ומלכודת ההפסד</span></li>
+        </ol>
+      </div>
+
+      <div class="text-sm leading-relaxed">
+        <div class="font-semibold text-white mb-1">הכלי שלכם: VNA</div>
+        <p class="text-slate-400">מנתח רשתות וקטורי, מכשיר המדידה המרכזי בכל מעבדת RF. הוא שולח אות לקו, מודד גודל ופאזה של הגל החוזר (<span class="m text-slate-200">\Gamma</span>) ומציג את <span class="m text-slate-200">Z_{\mathrm{in}}</span> על דיאגרמת סמית'.</p>
+      </div>
+
+      <dl class="rounded-2xl border border-white/[0.07] divide-y divide-white/[0.07] text-sm">
+        <div class="flex gap-4 px-3.5 py-3"><dt class="w-20 shrink-0 font-medium text-white">דיאגרמה</dt><dd class="text-slate-400">הביאו את הנקודה הלבנה <span class="m">Z_{\mathrm{in}}</span> למרכז.</dd></div>
+        <div class="flex gap-4 px-3.5 py-3"><dt class="w-20 shrink-0 font-medium text-white">בקרים</dt><dd class="text-slate-400">צבע הסליידר הוא צבע הקטע שהוא מצייר.</dd></div>
+        <div class="flex gap-4 px-3.5 py-3"><dt class="w-20 shrink-0 font-medium text-white">הקו</dt><dd class="text-slate-400">פולסים יוצאים מהמשדר. מה שחוזר הוא ההחזרה. בתיאום ההד נעלם והאנטנה קורנת.</dd></div>
+        <div class="flex gap-4 px-3.5 py-3"><dt class="w-20 shrink-0 font-medium text-white">צליל</dt><dd class="text-slate-400">החזרה נשמעת כרעש והד. בתיאום השידור צלול.</dd></div>
+        <div class="flex gap-4 px-3.5 py-3"><dt class="w-20 shrink-0 font-medium text-white">תקועים?</dt><dd class="text-slate-400">"הראו לי" פותר צעד אחר צעד. משימה נספרת רק כשאתם פותרים לבד.</dd></div>
+      </dl>
+
+      <div class="flex flex-wrap items-center justify-end gap-2.5">
+        <button id="startWithAudioBtn" class="btn btn-secondary px-4 min-h-[44px] text-sm">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>
+          <span>כניסה עם צליל</span>
+        </button>
+        <button id="startSilentBtn" class="btn btn-primary px-6 min-h-[44px] text-sm">לתקן את השידור</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== GUIDE: HOW TO USE THE SMITH CHART ==================== -->
+  <div id="guideModal" role="dialog" aria-modal="true" aria-labelledby="guideTitle" class="modal-backdrop is-closed fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-3 sm:p-5">
+    <div id="guideCard" class="modal-card rounded-[22px] max-w-3xl w-full my-auto flex flex-col max-h-[92vh] overflow-hidden">
+
+      <div class="px-6 sm:px-8 pt-6 sm:pt-7 pb-4 border-b border-white/[0.07] flex flex-col gap-4">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <div class="eyebrow mb-1.5">מדריך עיוני</div>
+            <h2 id="guideTitle" class="text-[22px] sm:text-[24px] font-semibold text-white leading-tight tracking-tight">עבודה עם דיאגרמת סמית'</h2>
+          </div>
+          <button id="closeGuideBtn" aria-label="סגור" class="text-slate-400 hover:text-white bg-white/5 hover:bg-white/10 rounded-full w-9 h-9 text-sm cursor-pointer shrink-0">✕</button>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-5 gap-1.5" role="tablist" aria-label="פרקי המדריך">
+          <button data-guide="0" role="tab" aria-controls="guide-p0" class="guide-tab tab-btn active col-span-2 sm:col-span-1 text-right px-2.5 py-2 min-h-[40px] rounded-xl border border-transparent cursor-pointer flex items-center gap-2 text-[12.5px] font-medium"><span class="tab-num mono">◎</span><span>יסודות</span></button>
+          <button data-guide="1" role="tab" aria-controls="guide-p1" class="guide-tab tab-btn text-right px-2.5 py-2 min-h-[40px] rounded-xl border border-transparent cursor-pointer flex items-center gap-2 text-[12.5px] font-medium"><span class="tab-num mono">1</span><span>רבע גל</span></button>
+          <button data-guide="2" role="tab" aria-controls="guide-p2" class="guide-tab tab-btn text-right px-2.5 py-2 min-h-[40px] rounded-xl border border-transparent cursor-pointer flex items-center gap-2 text-[12.5px] font-medium"><span class="tab-num mono">2</span><span>גדם יחיד</span></button>
+          <button data-guide="3" role="tab" aria-controls="guide-p3" class="guide-tab tab-btn text-right px-2.5 py-2 min-h-[40px] rounded-xl border border-transparent cursor-pointer flex items-center gap-2 text-[12.5px] font-medium"><span class="tab-num mono">3</span><span>זוג גדמים</span></button>
+          <button data-guide="4" role="tab" aria-controls="guide-p4" class="guide-tab tab-btn text-right px-2.5 py-2 min-h-[40px] rounded-xl border border-transparent cursor-pointer flex items-center gap-2 text-[12.5px] font-medium"><span class="tab-num mono">4</span><span>רשת L</span></button>
+        </div>
+      </div>
+
+      <div id="guideBody" class="px-6 sm:px-8 py-6 overflow-y-auto">
+
+        <!-- ===== 0. FUNDAMENTALS ===== -->
+        <section id="guide-p0" role="tabpanel" class="guide-panel">
+          <p class="g-lead">דיאגרמת סמית' היא מישור מקדם ההחזרה <span class="m">\Gamma</span>, ועליו רשת של העכבה המנורמלת. כל פעולת תיאום היא תנועה על אחד ממעגלי הרשת.</p>
+
+          <div class="guide-sec">
+            <h4><span class="sec-n">0.1</span>המיפוי</h4>
+            <div class="eq">\bar z = \frac{Z}{Z_0} = r + jx \qquad \Gamma = \frac{\bar z - 1}{\bar z + 1} \qquad \bar z = \frac{1 + \Gamma}{1 - \Gamma}</div>
+            <p>כל עכבה פסיבית (<span class="m">r \ge 0</span>) נמצאת בתוך מעגל היחידה. קווים של <span class="m">r</span> קבוע ושל <span class="m">x</span> קבוע הופכים למעגלים:</p>
+            <div class="eq">\left|\,\Gamma - \frac{r}{1+r}\right| = \frac{1}{1+r} \qquad \left|\,\Gamma - \Big(1 + \frac{j}{x}\Big)\right| = \frac{1}{|x|}</div>
+          </div>
+
+          <figure class="flex flex-col sm:flex-row gap-4 items-center">
+            <svg viewBox="0 0 240 240" class="w-[200px] h-[200px] shrink-0 vna-screen rounded-xl" role="img" aria-label="דיאגרמת סמית' עם נקודות הקצר, הנתק והתיאום, ומסלול סיבוב לעבר המחולל">
+              <defs>
+                <clipPath id="gClip"><circle cx="120" cy="120" r="100"/></clipPath>
+                <marker id="gArr" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#ffb340"/></marker>
+              </defs>
+              <g clip-path="url(#gClip)" fill="none" stroke-width="1">
+                <circle cx="153.3" cy="120" r="66.7" stroke="rgba(255,255,255,.12)"/>
+                <circle cx="186.7" cy="120" r="33.3" stroke="rgba(255,255,255,.12)"/>
+                <circle cx="170" cy="120" r="50" stroke="rgba(48,209,88,.6)" stroke-width="1.4"/>
+                <circle cx="220" cy="20" r="100" stroke="rgba(255,255,255,.1)"/>
+                <circle cx="220" cy="220" r="100" stroke="rgba(255,255,255,.1)"/>
+                <circle cx="220" cy="-80" r="200" stroke="rgba(255,255,255,.1)"/>
+                <circle cx="220" cy="320" r="200" stroke="rgba(255,255,255,.1)"/>
+                <circle cx="220" cy="70" r="50" stroke="rgba(255,255,255,.1)"/>
+                <circle cx="220" cy="170" r="50" stroke="rgba(255,255,255,.1)"/>
+                <line x1="20" y1="120" x2="220" y2="120" stroke="rgba(255,255,255,.25)"/>
+                <circle cx="120" cy="120" r="44.7" stroke="rgba(255,106,193,.5)" stroke-dasharray="4 4" stroke-width="1.2"/>
+              </g>
+              <circle cx="120" cy="120" r="100" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="1.2"/>
+              <path d="M140 80 A44.7 44.7 0 0 1 164.7 120" fill="none" stroke="#ffb340" stroke-width="2.2" marker-end="url(#gArr)"/>
+              <circle cx="140" cy="80" r="4" fill="#ff6ac1"/>
+              <circle cx="164.7" cy="120" r="3" fill="#ffffff"/>
+              <path d="M114 120h12M120 114v12" stroke="rgba(48,209,88,.9)" stroke-width="1.2"/>
+              <circle cx="20" cy="120" r="3" fill="#a1a1aa"/>
+              <circle cx="220" cy="120" r="3" fill="#a1a1aa"/>
+              <g font-family="Heebo, sans-serif" font-size="9.5" fill="#a1a1aa" text-anchor="middle">
+                <text x="34" y="137">קצר</text>
+                <text x="206" y="137">נתק</text>
+                <text x="120" y="12">x &gt; 0 · השראי</text>
+                <text x="120" y="236">x &lt; 0 · קיבולי</text>
+                <text x="120" y="141" fill="#30d158">תיאום</text>
+                <text x="196" y="99" fill="#ffb340">לעבר</text><text x="196" y="110" fill="#ffb340">המחולל</text>
+              </g>
+              <g font-family="JetBrains Mono, monospace" font-size="9" fill="#ff6ac1"><text x="128" y="72">z̄L</text></g>
+            </svg>
+            <figcaption class="text-[13px] text-slate-400 leading-relaxed">
+              <span class="text-white font-medium">איור 1.</span> העומס <span class="m">\bar z_L = 1 + j1</span> (ורוד) על מעגל <span class="m">r = 1</span> (ירוק). מעבר לאורך הקו מסובב אותו על מעגל <span class="m">|\Gamma|</span> קבוע (מקווקו) עד הציר הממשי, שם <span class="m">r_{\max} = \mathrm{VSWR} \approx 2.62</span>.
+            </figcaption>
+          </figure>
+
+          <div class="guide-sec">
+            <h4><span class="sec-n">0.2</span>קריאת הדיאגרמה</h4>
+            <div class="vna-screen rounded-xl overflow-x-auto">
+              <table class="g-table">
+                <tbody>
+                  <tr><td>מרכז</td><td><span class="m">\Gamma = 0</span>, תיאום מלא. היעד בכל משימה.</td></tr>
+                  <tr><td>היקף</td><td><span class="m">|\Gamma| = 1</span>: ריאקטנס טהור (קצר, נתק, גדם).</td></tr>
+                  <tr><td>ציר ממשי</td><td>קצר משמאל, נתק מימין.</td></tr>
+                  <tr><td>חצי עליון / תחתון</td><td>השראי (<span class="m">x > 0</span>) / קיבולי (<span class="m">x &lt; 0</span>).</td></tr>
+                  <tr><td>מרחק מהמרכז</td><td><span class="m">|\Gamma|</span>, ממנו <span class="m">\mathrm{VSWR} = \frac{1+|\Gamma|}{1-|\Gamma|}</span>.</td></tr>
+                  <tr><td>חיתוך עם הציר</td><td><span class="m">r_{\max} = \mathrm{VSWR}</span> מימין, <span class="m">r_{\min} = 1/\mathrm{VSWR}</span> משמאל.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="guide-sec">
+            <h4><span class="sec-n">0.3</span>תנועה לאורך קו</h4>
+            <div class="eq">\Gamma(l) = \Gamma_L\, e^{-j2\beta l}, \qquad \beta = \frac{2\pi}{\lambda}</div>
+            <p>הגודל נשמר, ולכן זהו <strong>סיבוב על מעגל <span class="m">|\Gamma|</span> קבוע</strong>: עם כיוון השעון לעבר המחולל, ונגדו לעבר העומס. סיבוב מלא מתאים ל-<span class="m">\lambda/2</span> (סקאלת WTG), ולכן קטע של <span class="m">\lambda/4</span> הופך את <span class="m">\bar z</span> ל-<span class="m">1/\bar z</span>.</p>
+          </div>
+
+          <div class="guide-sec">
+            <h4><span class="sec-n">0.4</span>מישור האדמיטנס</h4>
+            <div class="eq">\bar y = \frac{1}{\bar z} = g + jb \quad\Longrightarrow\quad \Gamma_Y = -\Gamma_Z</div>
+            <p>מעבר ל-<span class="m">\bar y</span> הוא שיקוף דרך המרכז. כפתור <span class="m">Z \leftrightarrow Y</span> מסובב את הרשת כך ש-<span class="m">g</span> ו-<span class="m">b</span> נקראים ישירות. בתצוגה זו הקצר בקצה הימני.</p>
+          </div>
+
+          <div class="guide-sec">
+            <h4><span class="sec-n">0.5</span>מה כל רכיב עושה לנקודה</h4>
+            <div class="vna-screen rounded-xl overflow-x-auto">
+              <table class="g-table">
+                <thead><tr><th>רכיב</th><th>מישור</th><th>מסלול</th></tr></thead>
+                <tbody>
+                  <tr><td>קטע קו</td><td><span class="m">Z / Y</span></td><td>סיבוב על <span class="m">|\Gamma|</span> קבוע</td></tr>
+                  <tr><td>רכיב טורי</td><td><span class="m">Z</span></td><td>על מעגל <span class="m">r</span> קבוע. סליל עם כיוון השעון, קבל נגדו</td></tr>
+                  <tr><td>רכיב מקבילי</td><td><span class="m">Y</span></td><td>על מעגל <span class="m">g</span> קבוע. קבל עם כיוון השעון, סליל נגדו</td></tr>
+                  <tr><td>גדם במקביל</td><td><span class="m">Y</span></td><td><span class="m">\bar b = -\cot\beta l</span> (מקוצר), <span class="m">\bar b = \tan\beta l</span> (פתוח)</td></tr>
+                  <tr><td>קו עם הפסדים</td><td><span class="m">Z / Y</span></td><td>ספירלה פנימה, <span class="m">|\Gamma|</span> קטן פי <span class="m">e^{-2\alpha l}</span></td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="guide-sec">
+            <h4><span class="sec-n">0.6</span>שיטת עבודה</h4>
+            <ol class="g-steps">
+              <li><span><strong>נרמול</strong> ל-<span class="m">Z_0</span> של הקו שאליו מחובר העומס.</span></li>
+              <li><span><strong>בחירת מישור:</strong> <span class="m">Z</span> לרכיב טורי, <span class="m">Y</span> לרכיב מקבילי.</span></li>
+              <li><span><strong>הגעה למעגל היעד:</strong> <span class="m">r = 1</span> אם הרכיב האחרון טורי, <span class="m">g = 1</span> אם הוא מקבילי.</span></li>
+              <li><span><strong>ביטול החלק הדמיוני</strong> בתנועה על מעגל היעד אל המרכז.</span></li>
+              <li><span><strong>בחירה בין פתרונות:</strong> לרוב יש שניים. המסלול הקצר יותר על הדיאגרמה נותן רוחב סרט גדול יותר (בדיקה בגרף <span class="m">|\Gamma_{\mathrm{in}}(f)|</span>).</span></li>
+            </ol>
+          </div>
+        </section>
+
+        <!-- ===== 1. QUARTER-WAVE ===== -->
+        <section id="guide-p1" role="tabpanel" class="guide-panel" hidden>
+          <div>
+            <div class="eyebrow mb-1">משימה 1</div>
+            <h3 class="text-[18px] font-semibold text-white tracking-tight">שנאי רבע גל לעומס מרוכב</h3>
+          </div>
+
+          <div class="guide-sec">
+            <h4><span class="sec-n">1.1</span>העיקרון</h4>
+            <div class="eq">Z_{\mathrm{in}} = \frac{Z_{02}^{\,2}}{Z_L}</div>
+            <p>השנאי מתאם רק עומס ממשי. לכן קודם מזיזים את העומס המרוכב לציר הממשי בעזרת קטע קו.</p>
+          </div>
+
+          <div class="guide-sec">
+            <h4><span class="sec-n">1.2</span>על הדיאגרמה</h4>
+            <ol class="g-steps">
+              <li><span><strong>נרמול לקו 3:</strong> <span class="m">\bar z_L = \frac{50 + j25}{25} = 2 + j1</span>, <span class="m">\mathrm{VSWR} \approx 2.62</span>.</span></li>
+              <li><span><strong><span class="m">l_3</span> (כתום):</strong> סיבוב לעבר המחולל עד <span class="m">r_{\max}</span>. ב-<span class="m">l_3 \approx 0.037\lambda</span> מתקבל <span class="m">Z_{\mathrm{in}3} = Z_{03} \cdot \mathrm{VSWR} \approx 65.5\,\Omega</span>.</span></li>
+              <li><span><strong><span class="m">\lambda/4</span> (תכול):</strong> חצי סיבוב שמביא את הנקודה למרכז כאשר</span></li>
+            </ol>
+            <div class="eq">Z_{02} = \sqrt{Z_{\mathrm{in}3}\, Z_{01}} = \sqrt{65.5 \cdot 75} \approx 70.1\,\Omega</div>
+          </div>
+
+          <div class="g-note"><b>למה המעגל המקווקו לא ממורכז?</b> הדיאגרמה מנורמלת ל-<span class="m">Z_{01} = 75\,\Omega</span>, אבל הסיבוב מתרחש על קו של <span class="m">25\,\Omega</span>. בכל מעבר בין קווים מנרמלים מחדש.</div>
+          <div class="g-note"><b>פתרון חלופי:</b> עוד <span class="m">\lambda/4</span> עד <span class="m">r_{\min}</span> נותן <span class="m">Z_{\mathrm{in}3} \approx 9.55\,\Omega</span> ו-<span class="m">Z_{02} \approx 26.8\,\Omega</span>.</div>
+
+          <button data-goto-mission="1" class="btn btn-primary self-start px-5 min-h-[40px] text-sm">למשימה 1</button>
+        </section>
+
+        <!-- ===== 2. SINGLE STUB ===== -->
+        <section id="guide-p2" role="tabpanel" class="guide-panel" hidden>
+          <div>
+            <div class="eyebrow mb-1">משימה 2</div>
+            <h3 class="text-[18px] font-semibold text-white tracking-tight">גדם יחיד במקביל</h3>
+          </div>
+
+          <div class="guide-sec">
+            <h4><span class="sec-n">2.1</span>העיקרון</h4>
+            <p>גדם במקביל משנה רק את <span class="m">b</span>. לכן בנקודת החיבור צריך להתקיים <span class="m">\bar y(d) = 1 + jb</span>, והגדם מבטל את <span class="m">jb</span>.</p>
+          </div>
+
+          <div class="guide-sec">
+            <h4><span class="sec-n">2.2</span>על הדיאגרמה</h4>
+            <ol class="g-steps">
+              <li><span><strong>מעבר ל-<span class="m">Y</span>:</strong> <span class="m">\bar z_L = 1.2 - j1.6 \;\Rightarrow\; \bar y_L = 0.3 + j0.4</span>.</span></li>
+              <li><span><strong><span class="m">d</span> (כתום):</strong> סיבוב לעבר המחולל עד מעגל <span class="m">g = 1</span>: <span class="m">d \approx 0.110\lambda</span>, <span class="m">\bar y = 1 + j1.47</span>.</span></li>
+              <li><span><strong><span class="m">l</span> (תכול):</strong> גדם מקוצר שנותן <span class="m">-j1.47</span>:</span></li>
+            </ol>
+            <div class="eq">-\cot\beta l = -1.47 \quad\Longrightarrow\quad l \approx 0.095\lambda</div>
+          </div>
+
+          <div class="guide-sec">
+            <h4><span class="sec-n">2.3</span>כל הפתרונות</h4>
+            <div class="vna-screen rounded-xl overflow-x-auto">
+              <table class="g-table">
+                <thead><tr><th><span class="m">d</span></th><th>נדרש</th><th>מקוצר</th><th>פתוח</th></tr></thead>
+                <tbody>
+                  <tr><td><span class="m">0.110\lambda</span></td><td><span class="m">-j1.47</span></td><td><span class="m">0.095\lambda</span></td><td><span class="m">0.345\lambda</span></td></tr>
+                  <tr><td><span class="m">0.260\lambda</span></td><td><span class="m">+j1.47</span></td><td><span class="m">0.405\lambda</span></td><td><span class="m">0.155\lambda</span></td></tr>
+                </tbody>
+              </table>
+            </div>
+            <p>מעדיפים את הצירוף הקצר ביותר. גדם פתוח נוח במיקרוסטריפ, גדם מקוצר בקו קואקסיאלי.</p>
+          </div>
+
+          <button data-goto-mission="2" class="btn btn-primary self-start px-5 min-h-[40px] text-sm">למשימה 2</button>
+        </section>
+
+        <!-- ===== 3. DOUBLE STUB ===== -->
+        <section id="guide-p3" role="tabpanel" class="guide-panel" hidden>
+          <div>
+            <div class="eyebrow mb-1">משימה 3</div>
+            <h3 class="text-[18px] font-semibold text-white tracking-tight">זוג גדמים והאזור האסור</h3>
+          </div>
+
+          <div class="guide-sec">
+            <h4><span class="sec-n">3.1</span>העיקרון</h4>
+            <p>המרחק <span class="m">d</span> בין הגדמים קבוע, ומכווננים רק את <span class="m">l_1</span> ו-<span class="m">l_2</span>. לפני גדם 2 הנקודה חייבת להיות על <span class="m">g = 1</span>.</p>
+          </div>
+
+          <div class="guide-sec">
+            <h4><span class="sec-n">3.2</span>על הדיאגרמה</h4>
+            <ol class="g-steps">
+              <li><span><strong>מסובבים את היעד:</strong> מעגל <span class="m">g = 1</span> מסובב ב-<span class="m">2\beta d</span> לעבר העומס (<span class="m">90^\circ</span> עבור <span class="m">d = \lambda/8</span>). זה המעגל הירוק המקווקו.</span></li>
+              <li><span><strong>גדם 1 (סגול):</strong> על מעגל <span class="m">g_L</span> קבוע עד המעגל המסובב.</span></li>
+              <li><span><strong><span class="m">d</span> (כתום):</strong> הסיבוב מחזיר את הנקודה ל-<span class="m">g = 1</span>.</span></li>
+              <li><span><strong>גדם 2 (תכול):</strong> מבטל את <span class="m">b</span> הנותר.</span></li>
+            </ol>
+            <div class="vna-screen rounded-xl overflow-x-auto">
+              <table class="g-table">
+                <thead><tr><th>פתרון</th><th><span class="m">l_1</span></th><th><span class="m">l_2</span></th><th>רוחב סרט</th></tr></thead>
+                <tbody>
+                  <tr><td>A</td><td><span class="m">0.232\lambda</span></td><td><span class="m">0.100\lambda</span></td><td>רחב (גדמים קצרים)</td></tr>
+                  <tr><td>B</td><td><span class="m">0.396\lambda</span></td><td><span class="m">0.454\lambda</span></td><td>צר (גדמים ארוכים)</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="guide-sec">
+            <h4><span class="sec-n">3.3</span>האזור האסור</h4>
+            <p>מעגל <span class="m">g_L</span> חותך את המעגל המסובב רק אם</p>
+            <div class="eq">g_L \le \frac{1}{\sin^2 \beta d} \qquad \big(d = \lambda/8 \;\Rightarrow\; g_L \le 2\big)</div>
+            <p>העומס האסור נותן <span class="m">\bar y_L = 3 + j2</span>. הוא בתוך האזור האדום, ואין לו פתרון.</p>
+          </div>
+
+          <div class="g-note warn"><b>דרכי מוצא:</b> להקטין את <span class="m">d</span> (ב-<span class="m">0.08\lambda</span> הגבול הוא <span class="m">\approx 4.3</span>), להוסיף קטע קו לפני גדם 1, או לעבור לשלושה גדמים.</div>
+
+          <button data-goto-mission="3" class="btn btn-primary self-start px-5 min-h-[40px] text-sm">למשימה 3</button>
+        </section>
+
+        <!-- ===== 4. L-NETWORK + LOSS ===== -->
+        <section id="guide-p4" role="tabpanel" class="guide-panel" hidden>
+          <div>
+            <div class="eyebrow mb-1">משימה 4</div>
+            <h3 class="text-[18px] font-semibold text-white tracking-tight">רשת L וקו עם הפסדים</h3>
+          </div>
+
+          <div class="guide-sec">
+            <h4><span class="sec-n">4.1</span>העיקרון</h4>
+            <p>שני רכיבים ריאקטיביים, מקבילי וטורי, הם שתי קשתות: על מעגל <span class="m">g</span> קבוע ואז על מעגל <span class="m">r</span> קבוע.</p>
+          </div>
+
+          <div class="guide-sec">
+            <h4><span class="sec-n">4.2</span>על הדיאגרמה</h4>
+            <ol class="g-steps">
+              <li><span><strong>נרמול:</strong> <span class="m">\bar z_L = 0.5 + j0.8 \;\Rightarrow\; \bar y_L \approx 0.56 - j0.90</span>.</span></li>
+              <li><span><strong><span class="m">b_p</span> (כתום):</strong> על <span class="m">g</span> קבוע עד מעגל <span class="m">r = 1</span>. עם <span class="m">b_p \approx +0.40</span> מתקבל <span class="m">\bar z \approx 1 + j0.88</span>.</span></li>
+              <li><span><strong><span class="m">x_s</span> (תכול):</strong> על <span class="m">r = 1</span> אל המרכז, <span class="m">x_s \approx -0.88</span>.</span></li>
+            </ol>
+            <div class="eq">C_p = \frac{b_p}{\omega Z_0} \qquad C_s = \frac{1}{\omega\, |x_s|\, Z_0}</div>
+            <p>פתרון שני: <span class="m">b_p \approx +1.40</span> ו-<span class="m">x_s \approx +0.88</span> (סליל טורי).</p>
+          </div>
+
+          <div class="g-note"><b>איזו טופולוגיה?</b> אם <span class="m">r_L > 1</span> (בתוך מעגל <span class="m">r = 1</span>), הרכיב ליד העומס חייב להיות מקבילי. אם <span class="m">g_L > 1</span>, הוא חייב להיות טורי. אפשר לגרור את העומס ולבדוק.</div>
+
+          <div class="guide-sec">
+            <h4><span class="sec-n">4.3</span>קו עם הפסדים</h4>
+            <div class="eq">\Gamma_{\mathrm{in}} = \Gamma_L\, e^{-2\alpha l}\, e^{-j2\beta l} \qquad \frac{P_L}{P_{\mathrm{inc}}} = \big(1 - |\Gamma_L|^2\big)\, e^{-2\alpha l}</div>
+            <p>הסיבוב הופך לספירלה פנימה. עם <span class="m">\alpha l = 0.45</span>: <span class="m">|\Gamma_{\mathrm{in}}| \approx 0.23</span>, אבל רק <span class="m">28\%</span> מההספק מגיע לעומס.</p>
+          </div>
+
+          <div class="g-note warn"><b>מלכודת:</b> <span class="m">\mathrm{VSWR}</span> נמוך בכניסה אינו מעיד על תיאום. הפסד מסווה החזרה, ולכן בודקים גם את "הספק לעומס".</div>
+
+          <button data-goto-mission="4" class="btn btn-primary self-start px-5 min-h-[40px] text-sm">למשימה 4</button>
+        </section>
+      </div>
+    </div>
+  </div>
+  <!-- ==================== ALL MISSIONS DONE ==================== -->
+  <div id="completionModal" role="dialog" aria-modal="true" aria-labelledby="completionTitle" class="modal-backdrop is-closed fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+    <div class="modal-card rounded-[22px] max-w-sm w-full p-7 sm:p-8 text-center flex flex-col items-center gap-4">
+      <div id="trophy" class="w-16 h-16 rounded-full bg-[#30d158]/15 flex items-center justify-center" aria-hidden="true">
+        <svg class="w-8 h-8 text-[#30d158]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>
+      </div>
+      <div>
+        <h2 id="completionTitle" class="text-[22px] font-semibold text-white leading-tight tracking-tight">השידור נקי. ברוכים הבאים לצוות.</h2>
+        <p class="text-sm text-slate-400 mt-1.5 leading-relaxed">ארבע תקלות, ארבעה תיאומים. הדמו עבר חלק, וראש הצוות כבר מדבר על הפרויקט הבא שלכם.</p>
+      </div>
+      <button id="closeCompletionBtn" class="btn btn-primary w-full min-h-[44px] text-sm mt-1">המשך לחקור</button>
+    </div>
+  </div>
+
+  <!-- ==================== MAIN ==================== -->
+  <main class="flex-1 max-w-[1640px] w-full mx-auto p-4 sm:p-6 lg:p-8 grid grid-cols-1 md:grid-cols-12 gap-5 lg:gap-6 items-start">
+
+    <aside class="order-2 md:order-1 md:col-span-5 xl:col-span-4 flex flex-col gap-4">
+
+      <!-- Missions -->
+      <div class="vna-panel rounded-2xl p-4">
+        <div class="mb-3 flex items-center justify-between gap-2">
+          <span class="eyebrow">משימות</span>
+          <span id="missionProgressBadge" class="mono text-[11px] text-slate-400" aria-live="polite">0/4</span>
+        </div>
+        <div class="grid grid-cols-2 gap-2" role="tablist">
+          <button data-mission="1" role="tab" class="tab-btn active text-right px-3 py-2.5 min-h-[44px] rounded-xl border border-transparent cursor-pointer flex items-center gap-2 text-[13px] font-medium">
+            <span class="tab-num mono">1</span><span class="flex-1">רבע גל</span>
+            <span id="check-m1" class="hidden text-[#30d158]" aria-label="הושלמה">✓</span>
+          </button>
+          <button data-mission="2" role="tab" class="tab-btn text-right px-3 py-2.5 min-h-[44px] rounded-xl border border-transparent cursor-pointer flex items-center gap-2 text-[13px] font-medium">
+            <span class="tab-num mono">2</span><span class="flex-1">גדם יחיד</span>
+            <span id="check-m2" class="hidden text-[#30d158]" aria-label="הושלמה">✓</span>
+          </button>
+          <button data-mission="3" role="tab" class="tab-btn text-right px-3 py-2.5 min-h-[44px] rounded-xl border border-transparent cursor-pointer flex items-center gap-2 text-[13px] font-medium">
+            <span class="tab-num mono">3</span><span class="flex-1">זוג גדמים</span>
+            <span id="check-m3" class="hidden text-[#30d158]" aria-label="הושלמה">✓</span>
+          </button>
+          <button data-mission="4" role="tab" class="tab-btn text-right px-3 py-2.5 min-h-[44px] rounded-xl border border-transparent cursor-pointer flex items-center gap-2 text-[13px] font-medium">
+            <span class="tab-num mono">4</span><span class="flex-1">רשת L והפסדים</span>
+            <span id="check-m4" class="hidden text-[#30d158]" aria-label="הושלמה">✓</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Mission brief + guided demo -->
+      <div id="missionCard" class="vna-panel rounded-2xl p-5 flex flex-col gap-4">
+        <h2 id="missionTitle" class="text-[17px] font-semibold text-white tracking-tight"></h2>
+
+        <div class="flex flex-col gap-3 text-sm">
+          <div>
+            <div class="eyebrow mb-1">הבעיה</div>
+            <p id="missionProblem" class="text-slate-300 leading-relaxed"></p>
+          </div>
+          <div class="border-t border-white/[0.07] pt-3">
+            <div class="eyebrow mb-1">מה לעשות</div>
+            <p id="missionTask" class="text-white leading-relaxed"></p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button id="guidedBtn" class="btn btn-secondary flex-1 min-h-[40px] text-sm">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg>
+            <span>הראו לי</span>
+          </button>
+          <button id="missionTheoryBtn" class="btn btn-secondary px-3.5 min-h-[40px] text-sm text-slate-300">תאוריה</button>
+          <button id="resetMissionBtn" class="btn btn-secondary px-4 min-h-[40px] text-sm text-slate-300">איפוס</button>
+        </div>
+
+        <div id="guidedBox" class="hidden rounded-xl bg-white/[0.04] border border-white/10 p-3.5 text-sm" aria-live="polite">
+          <div class="flex items-center justify-between gap-2 mb-1">
+            <span id="guidedStepLabel" class="font-semibold text-white"></span>
+            <button id="guidedCloseBtn" aria-label="סגור הדגמה" class="text-slate-400 hover:text-white w-8 h-8 rounded-full hover:bg-white/5 cursor-pointer">✕</button>
+          </div>
+          <p id="guidedStepText" class="text-slate-300 leading-relaxed mb-3"></p>
+          <div class="flex items-center justify-between gap-2">
+            <button id="guidedPrevBtn" class="btn btn-secondary px-3 min-h-[36px] text-[13px] disabled:opacity-40 disabled:cursor-default">→ הקודם</button>
+            <span id="guidedStepCount" class="mono text-xs text-slate-500"></span>
+            <button id="guidedNextBtn" class="btn btn-primary px-4 min-h-[36px] text-[13px]">הבא ←</button>
+          </div>
+        </div>
+
+        <div id="forbiddenAlert" class="hidden rounded-xl bg-[#ff6961]/10 border border-[#ff6961]/30 p-3.5 text-sm leading-relaxed" role="status">
+          <div class="font-semibold text-[#ff6961] mb-0.5">העומס באזור האסור</div>
+          <p id="forbiddenAlertText" class="text-slate-300"></p>
+        </div>
+      </div>
+
+      <!-- Controls (built per mission) -->
+      <div id="controlsPanel" class="vna-panel rounded-2xl p-5 flex flex-col gap-5 flex-1"></div>
+    </aside>
+
+    <!-- ==================== CHART + GRAPHS ==================== -->
+    <section class="order-1 md:order-2 md:col-span-7 xl:col-span-8 flex flex-col gap-4 md:sticky md:top-4 lg:top-[84px] md:self-start">
+
+      <div class="vna-panel rounded-2xl p-4 sm:p-5 flex flex-col">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div class="flex items-center gap-2.5 flex-wrap">
+            <h2 class="text-[15px] font-semibold text-white">דיאגרמת סמית'</h2>
+            <span id="chartModeBadge" class="mono text-[11px] text-slate-400 px-1.5 py-0.5 rounded-md bg-white/5">Z</span>
+            <span id="matchBadge" class="status-pill" role="status" aria-live="polite"><span class="dot"></span><span id="matchText">יעד: <span class="m">|\Gamma_{\mathrm{in}}| &lt; 0.05</span></span></span>
+          </div>
+          <button id="toggleZYBtn" class="btn btn-secondary px-3 min-h-[36px] text-[13px]">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 0 1 13.7-5.6L20 9"/><path d="M20 4v5h-5"/><path d="M20 12a8 8 0 0 1-13.7 5.6L4 15"/><path d="M4 20v-5h5"/></svg>
+            <span class="m">Z \leftrightarrow Y</span>
+          </button>
+        </div>
+
+        <div class="vna-screen rounded-xl relative w-full flex items-center justify-center overflow-hidden h-[300px] md:h-[320px] xl:h-[340px]">
+          <canvas id="smithCanvas" class="w-full h-full block" role="img" aria-label="דיאגרמת סמית' עם נקודת העומס, נקודת הכניסה ומסלול התיאום"></canvas>
+
+          <div class="absolute bottom-2.5 right-2.5 bg-black/60 backdrop-blur-sm border border-white/[0.07] rounded-lg px-2.5 py-1.5 text-[11px] text-slate-300 flex flex-wrap gap-x-3 gap-y-1 pointer-events-none max-w-[65%]">
+            <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full inline-block" style="background:var(--t-load)"></span><span class="m">Z_L</span></span>
+            <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full inline-block bg-white"></span><span class="m">Z_{\mathrm{in}}</span></span>
+            <span class="flex items-center gap-1.5"><span class="inline-flex gap-0.5"><span class="swatch" style="background:var(--t1)"></span><span class="swatch" style="background:var(--t2)"></span></span>מסלול</span>
+            <span id="legendUnit" class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full inline-block border border-[#30d158]"></span><span class="m">r=1</span></span>
+          </div>
+
+          <div id="dragHint" class="hidden absolute top-2.5 left-2.5 bg-black/60 border border-white/10 text-slate-300 text-[11px] px-2.5 py-1 rounded-lg pointer-events-none">
+            גררו את העומס
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 xl:grid-cols-5 gap-4">
+
+        <!-- The real circuit: transmitter, feed line, matching network, antenna. Same x axis as the standing wave below it. -->
+        <div class="vna-panel rounded-2xl p-4 flex flex-col xl:col-span-3">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+            <h3 class="text-[13px] font-semibold text-white">הקו האמיתי</h3>
+            <div class="flex items-center gap-3 text-[11px] text-slate-400">
+              <span class="flex items-center gap-1"><span class="swatch bg-white"></span>גל יוצא</span>
+              <span class="flex items-center gap-1"><span class="swatch" style="background:var(--t-load)"></span>החזרה</span>
+              <span class="flex items-center gap-1"><span class="swatch" style="background:var(--bad)"></span>חום</span>
+            </div>
+          </div>
+          <div class="vna-screen rounded-xl h-[260px] w-full relative overflow-hidden">
+            <canvas id="lineCanvas" class="w-full h-full block touch-none cursor-ew-resize" role="img" aria-label="המשדר, קו ההזנה, רשת התיאום והאנטנה, עם הגל העומד על הקו"></canvas>
+            <div id="probeHint" class="absolute top-2 left-1/2 -translate-x-1/2 bg-black/60 border border-white/10 text-slate-300 text-[11px] px-2.5 py-1 rounded-lg pointer-events-none transition-opacity duration-200">גררו לאורך הקו: הנקודה זזה גם בדיאגרמה</div>
+          </div>
+        </div>
+
+        <div class="vna-panel rounded-2xl p-4 flex flex-col xl:col-span-2">
+          <div class="flex items-center justify-between mb-2.5">
+            <h3 class="text-[13px] font-semibold text-white">רוחב סרט <span class="m text-slate-400 font-normal">|\Gamma_{\mathrm{in}}(f)|</span></h3>
+            <span dir="ltr" class="text-xs text-slate-300"><span class="m">f/f_0 =</span> <span id="freqRatioVal" class="mono">1.00</span></span>
+          </div>
+          <div class="vna-screen rounded-xl flex-1 min-h-[128px] w-full relative overflow-hidden">
+            <canvas id="bwCanvas" class="absolute inset-0 w-full h-full block" aria-hidden="true"></canvas>
+            <div id="bwLegend" class="hidden absolute top-1.5 left-11 text-[11px] mono text-slate-400 flex gap-3 pointer-events-none">
+              <span>━ A</span>
+              <span>┅ B</span>
+            </div>
+          </div>
+          <div class="mt-3 flex items-center gap-3">
+            <label for="freqSlider" class="text-xs text-slate-400 shrink-0">תדר</label>
+            <input id="freqSlider" type="range" min="0.5" max="1.5" step="0.01" value="1.0" />
+            <button id="resetFreqBtn" aria-label="חזרה ל-f₀" class="btn btn-secondary px-2.5 min-h-[32px] text-xs shrink-0"><span class="m">f_0</span></button>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    // =========================================================================
+    // 1. COMPLEX NUMBER ARITHMETIC ENGINE
+    // =========================================================================
+    const C = {
+      c: (re, im = 0) => ({ re, im }),
+      add: (a, b) => ({ re: a.re + b.re, im: a.im + b.im }),
+      sub: (a, b) => ({ re: a.re - b.re, im: a.im - b.im }),
+      mul: (a, b) => ({ re: a.re * b.re - a.im * b.im, im: a.re * b.im + a.im * b.re }),
+      div: (a, b) => {
+        const d = b.re * b.re + b.im * b.im;
+        if (d < 1e-18) return { re: 1e6, im: 0 };
+        return { re: (a.re * b.re + a.im * b.im) / d, im: (a.im * b.re - a.re * b.im) / d };
+      },
+      scale: (a, s) => ({ re: a.re * s, im: a.im * s }),
+      inv: (a) => C.div({ re: 1, im: 0 }, a),
+      abs: (a) => Math.hypot(a.re, a.im),
+      arg: (a) => Math.atan2(a.im, a.re),
+      exp: (a) => {
+        const e = Math.exp(a.re);
+        return { re: e * Math.cos(a.im), im: e * Math.sin(a.im) };
+      },
+      fromPolar: (r, theta) => ({ re: r * Math.cos(theta), im: r * Math.sin(theta) }),
+      fmt: (a, digits = 2) => {
+        const re = Math.abs(a.re) < 1e-4 ? 0 : a.re;
+        const im = Math.abs(a.im) < 1e-4 ? 0 : a.im;
+        const sign = im >= 0 ? '+' : '-';
+        return `${re.toFixed(digits)}${sign}j${Math.abs(im).toFixed(digits)}`;
+      }
+    };
+
+    // RF Transmission Line Math Helpers
+    function zToGamma(Z, Z0) {
+      return C.div(C.sub(Z, C.c(Z0, 0)), C.add(Z, C.c(Z0, 0)));
+    }
+    function gammaToZ(G, Z0) {
+      return C.scale(C.div(C.add(C.c(1, 0), G), C.sub(C.c(1, 0), G)), Z0);
+    }
+    function normZToGamma(zn) {
+      return C.div(C.sub(zn, C.c(1, 0)), C.add(zn, C.c(1, 0)));
+    }
+    function gammaToNormZ(G) {
+      return C.div(C.add(C.c(1, 0), G), C.sub(C.c(1, 0), G));
+    }
+    function safeTan(x) {
+      const t = Math.tan(x);
+      if (!isFinite(t) || Math.abs(t) > 1e5) return Math.sign(t || 1) * 1e5;
+      return t;
+    }
+    function safeCot(x) {
+      const s = Math.sin(x);
+      if (Math.abs(s) < 1e-5) return Math.sign(Math.cos(x) || 1) * 1e5;
+      return Math.cos(x) / s;
+    }
+    function lineTransformZ(ZL, Z0, lenLambda, freqRatio = 1, alphaL = 0) {
+      const bl = 2 * Math.PI * lenLambda * freqRatio;
+      if (alphaL > 0) {
+        const gl = zToGamma(ZL, Z0);
+        const factor = C.exp(C.c(-2 * alphaL, -2 * bl));
+        const gin = C.mul(gl, factor);
+        return gammaToZ(gin, Z0);
+      }
+      const t = safeTan(bl);
+      const num = C.add(ZL, C.c(0, Z0 * t));
+      const den = C.add(C.c(Z0, 0), C.mul(C.c(0, t), ZL));
+      return C.scale(C.div(num, den), Z0);
+    }
+    function lineTransformNormY(yL, lenLambda, freqRatio = 1) {
+      const bl = 2 * Math.PI * lenLambda * freqRatio;
+      const t = safeTan(bl);
+      const num = C.add(yL, C.c(0, t));
+      const den = C.add(C.c(1, 0), C.mul(C.c(0, t), yL));
+      return C.div(num, den);
+    }
+    function stubNormSusceptance(lenLambda, isShort, freqRatio = 1) {
+      const bl = 2 * Math.PI * lenLambda * freqRatio;
+      return isShort ? -safeCot(bl) : safeTan(bl);
+    }
+
+    // =========================================================================
+    // 2. APPLICATION STATE & MISSIONS CONFIG
+    // =========================================================================
+    const state = {
+      mission: 1,
+      freqRatio: 1.0,
+      admittanceMode: false, // false = Z-chart, true = Y-chart
+      zyAnimProgress: 0,     // 0 (Z) to 1 (Y) for smooth 180 deg rotation
+      zyAnimTarget: 0,
+      isDraggingLoad: false,
+      guidedActive: false,
+      guidedStep: 0,
+      audioEnabled: false,
+      wavePhase: 0,
+      completedMissions: new Set(),
+      completionModalShown: false,
+      userDriven: false,     // missions count only when the user (not the demo) reached the match
+
+      // Mission 1: Quarter-Wave Transformer
+      m1: { Z01: 75, Z03: 25, RL: 50, XL: 25, l3: 0.0, Z02: 50 },
+
+      // Mission 2: Single Stub
+      m2: { Z0: 50, RL: 60, XL: -80, stubType: 'short', d: 0.0, l: 0.25 },
+
+      // Mission 3: Double Stub
+      m3: { Z0: 50, RL: 60, XL: -80, preset: 'solvable', d: 0.125, l1: 0.25, l2: 0.25, activeSol: null },
+
+      // Mission 4: Sandbox + L-Network + Lossy Line
+      m4: { Z0: 50, RL: 25, XL: 40, xs: 0, bp: 0, lossy: false, alphaL: 0.3, lineLen: 0.35 }
+    };
+
+    // Step values come from exact solutions (|Γ_in| < 0.001 at f₀).
+    const missionMeta = {
+      1: {
+        title: 'שנאי רבע אורך גל',
+        problem: 'אנטנה `Z_L = 50+j25\\,\\Omega` על קו `25\\,\\Omega`, מוזנת מקו `75\\,\\Omega`. העומס מרוכב, לכן שנאי `\\lambda/4` לבדו לא מספיק.',
+        task: 'הזיזו את `l_3` עד ש-`Z_{\\mathrm{in}3}` ממשי, ואז קבעו `Z_{02} = \\sqrt{Z_{\\mathrm{in}3}\\,Z_{01}}`.',
+        steps: [
+          {
+            title: 'נרמול לקו 3',
+            text: '`\\bar z_L = (50+j25)/25 = 2+j1`. החלק הדמיוני מונע חיבור ישיר של שנאי `\\lambda/4`.',
+            apply: () => { state.m1.l3 = 0; state.m1.Z02 = 50; state.freqRatio = 1; setChartMode(false); }
+          },
+          {
+            title: '`l_3 \\approx 0.037\\lambda`',
+            text: 'הנקודה נעה עם כיוון השעון על מעגל ה-VSWR של קו 3 (מקווקו) עד הציר הממשי: `Z_{\\mathrm{in}3} \\approx 65.5\\,\\Omega`.',
+            apply: () => { state.m1.l3 = 0.037; state.m1.Z02 = 50; setChartMode(false); }
+          },
+          {
+            title: '`Z_{02} \\approx 70.1\\,\\Omega`',
+            text: '`Z_{02} = \\sqrt{65.5 \\cdot 75} \\approx 70.1\\,\\Omega`, ולכן `|\\Gamma_{\\mathrm{in}}| \\approx 0`.',
+            apply: () => { state.m1.l3 = 0.037; state.m1.Z02 = 70.1; setChartMode(false); }
+          }
+        ]
+      },
+      2: {
+        title: 'גדם יחיד',
+        problem: '`Z_L = 60-j80\\,\\Omega` על קו `50\\,\\Omega`. מותר רק גדם במקביל.',
+        task: 'במצב `Y`: הזיזו את `d` עד מעגל `g = 1`, ואז כוונו את `l` כדי לבטל את `jb`.',
+        steps: [
+          {
+            title: 'מעבר ל-Y',
+            text: 'במקביל מחברים אדמיטנסים. סיבוב `180^\\circ`: `\\bar z_L = 1.2-j1.6 \;\\to\; \\bar y_L = 0.3+j0.4`.',
+            apply: () => { state.m2.d = 0; state.m2.l = 0.25; state.m2.stubType = 'short'; state.freqRatio = 1; setChartMode(true); }
+          },
+          {
+            title: '`d \\approx 0.110\\lambda`',
+            text: 'מסובבים עם כיוון השעון עד מעגל `g = 1`: `\\bar y = 1+j1.47`.',
+            apply: () => { state.m2.d = 0.110; state.m2.l = 0.25; state.m2.stubType = 'short'; setChartMode(true); }
+          },
+          {
+            title: '`l \\approx 0.095\\lambda`',
+            text: 'גדם מקוצר נותן `-j1.47`, שמבטל את `+j1.47`. מתקבל `\\bar y_{\\mathrm{in}} = 1`.',
+            apply: () => { state.m2.d = 0.110; state.m2.l = 0.095; state.m2.stubType = 'short'; setChartMode(true); }
+          }
+        ]
+      },
+      3: {
+        title: 'זוג גדמים והאזור האסור',
+        problem: 'שני גדמים מקוצרים במרחק `d = \\lambda/8`. יש שני פתרונות עם רוחב סרט שונה, ויש עומסים שאין להם פתרון.',
+        task: 'השוו את A ו-B בסריקת תדר. אחר כך בחרו "עומס אסור" ושנו את `d`.',
+        steps: [
+          {
+            title: 'פתרון A',
+            text: '`l_1 = 0.232\\lambda`, `l_2 = 0.100\\lambda`. גדמים קצרים, ולכן עקומת `|\\Gamma(f)|` רחבה.',
+            apply: () => { setM3Preset('solvable'); state.m3.d = 0.125; state.m3.l1 = 0.232; state.m3.l2 = 0.100; state.freqRatio = 1; setChartMode(true); }
+          },
+          {
+            title: 'פתרון B',
+            text: '`l_1 = 0.396\\lambda`, `l_2 = 0.454\\lambda`. גם הוא מתואם ב-`f_0`, אבל הגדמים ארוכים, ולכן העקומה (כתומה) צרה.',
+            apply: () => { setM3Preset('solvable'); state.m3.d = 0.125; state.m3.l1 = 0.396; state.m3.l2 = 0.454; setChartMode(true); }
+          },
+          {
+            title: 'האזור האסור',
+            text: '`\\bar y_L = 3+j2`. עבור `d = \\lambda/8` אסור `g > 2`: המעגלים לא נחתכים ואין פתרון.',
+            apply: () => { setM3Preset('forbidden'); state.m3.d = 0.125; state.m3.l1 = 0.25; state.m3.l2 = 0.25; setChartMode(true); }
+          },
+          {
+            title: 'מקטינים את `d` ל-`0.08\\lambda`',
+            text: 'הגבול עולה ל-`1/\\sin^2(\\beta d) \\approx 4.3`, שגדול מ-3, ולכן יש פתרון: `l_1 = 0.069\\lambda`, `l_2 = 0.387\\lambda`.',
+            apply: () => { setM3Preset('forbidden'); state.m3.d = 0.08; state.m3.l1 = 0.069; state.m3.l2 = 0.387; setChartMode(true); }
+          }
+        ]
+      },
+      4: {
+        title: 'רשת L וקו עם הפסדים',
+        problem: '`Z_L = 25+j40\\,\\Omega` על קו `50\\,\\Omega`. אפשר גם לגרור את העומס.',
+        task: 'תאמו עם `b_p` במקביל ו-`x_s` בטור. אחר כך הפעילו הפסדים ובדקו כמה הספק מגיע לעומס.',
+        steps: [
+          {
+            title: '`b_p = +0.40`',
+            text: 'סוספטנס מקבילי מזיז את הנקודה על מעגל `g` קבוע, עד מעגל `r = 1`.',
+            apply: () => { state.m4.Z0 = 50; state.m4.RL = 25; state.m4.XL = 40; state.m4.lossy = false; state.m4.bp = 0.40; state.m4.xs = 0; state.freqRatio = 1; setChartMode(false); }
+          },
+          {
+            title: '`x_s = -0.88`',
+            text: 'היגב טורי מזיז את הנקודה על מעגל `r = 1` אל המרכז.',
+            apply: () => { state.m4.lossy = false; state.m4.bp = 0.40; state.m4.xs = -0.88; setChartMode(false); }
+          },
+          {
+            title: 'קו עם הפסדים',
+            text: 'ספירלה פנימה: `|\\Gamma_{\\mathrm{in}}| = |\\Gamma_L|\\,e^{-2\\alpha l}`. ההחזרה קטנה, אבל רוב ההספק נבלע בקו. זה לא תיאום.',
+            apply: () => { state.m4.bp = 0; state.m4.xs = 0; state.m4.lossy = true; state.m4.alphaL = 0.45; state.m4.lineLen = 0.6; setChartMode(false); }
+          }
+        ]
+      }
+    };
+
+    function setM3Preset(preset) {
+      state.m3.preset = preset;
+      if (preset === 'solvable') {
+        state.m3.RL = 60; state.m3.XL = -80;
+      } else {
+        state.m3.RL = 11.538; state.m3.XL = -7.692;
+      }
+    }
+
+    // =========================================================================
+    // 3. PHYSICS EVALUATION ENGINE FOR ALL 4 MISSIONS
+    // =========================================================================
+    function evaluateCircuit(freqRatio = state.freqRatio) {
+      const m = state.mission;
+      let Z0ref = 50;
+      let ZL = C.c(50, 0);
+      let Zin = C.c(50, 0);
+      let gammaIn = C.c(0, 0);
+      let gammaLoad = C.c(0, 0);
+      let pathPoints = []; // Array of { gammaZ, color, type } in standard Z-Smith coordinates
+      let forbiddenInfo = null;
+      let locus = null;        // custom constant-VSWR locus (Mission 1); null = circle centered on |Γ_L|
+      let lineLossFactor = 1;  // e^(-2αl): fraction of forward power that survives the line
+
+      if (m === 1) {
+        const { Z01, Z03, RL, XL, l3, Z02 } = state.m1;
+        Z0ref = Z01;
+        ZL = C.c(RL, XL);
+        // Step 1: Line 3 (normalized to Z03 for path visualization, or Z01)
+        const Zin3 = lineTransformZ(ZL, Z03, l3, freqRatio);
+        // Step 2: Quarter-wave transformer (length 0.25λ at f0)
+        Zin = lineTransformZ(Zin3, Z02, 0.25, freqRatio);
+        gammaIn = zToGamma(Zin, Z01);
+        // Single reference (Z01) for every point, so the drawn path is continuous.
+        gammaLoad = zToGamma(ZL, Z01);
+
+        const seg1 = [];
+        const N = 28;
+        for (let i = 0; i <= N; i++) {
+          const zStep = lineTransformZ(ZL, Z03, (l3 * i) / N, freqRatio);
+          seg1.push(zToGamma(zStep, Z01));
+        }
+        // VSWR circle of line 3, shown relative to Z01 (so it is not centered on the chart)
+        locus = [];
+        for (let i = 0; i <= 90; i++) {
+          locus.push(zToGamma(lineTransformZ(ZL, Z03, (0.5 * i) / 90, 1), Z01));
+        }
+        const seg2 = [];
+        for (let i = 0; i <= N; i++) {
+          const zStep = lineTransformZ(Zin3, Z02, (0.25 * i) / N, freqRatio);
+          seg2.push(zToGamma(zStep, Z01));
+        }
+        pathPoints = [
+          { pts: seg1, color: '#ffb340', label: 'l₃' },
+          { pts: seg2, color: '#5ac8fa', label: 'λ/4' }
+        ];
+      }
+      else if (m === 2) {
+        const { Z0, RL, XL, stubType, d, l } = state.m2;
+        Z0ref = Z0;
+        ZL = C.c(RL, XL);
+        const yL = C.inv(C.scale(ZL, 1 / Z0));
+        const yD = lineTransformNormY(yL, d, freqRatio);
+        const bStub = stubNormSusceptance(l, stubType === 'short', freqRatio);
+        const yIn = C.add(yD, C.c(0, bStub));
+        Zin = C.scale(C.inv(yIn), Z0);
+        gammaIn = zToGamma(Zin, Z0);
+        gammaLoad = zToGamma(ZL, Z0);
+
+        const N = 28;
+        const seg1 = [];
+        for (let i = 0; i <= N; i++) {
+          const yi = lineTransformNormY(yL, (d * i) / N, freqRatio);
+          const zi = C.inv(yi);
+          seg1.push(normZToGamma(zi));
+        }
+        const seg2 = [];
+        for (let i = 0; i <= N; i++) {
+          const yi = C.add(yD, C.c(0, (bStub * i) / N));
+          const zi = C.inv(yi);
+          seg2.push(normZToGamma(zi));
+        }
+        pathPoints = [
+          { pts: seg1, color: '#ffb340', label: 'd' },
+          { pts: seg2, color: '#5ac8fa', label: 'Stub' }
+        ];
+      }
+      else if (m === 3) {
+        const { Z0, RL, XL, d, l1, l2 } = state.m3;
+        Z0ref = Z0;
+        ZL = C.c(RL, XL);
+        const yL = C.inv(C.scale(ZL, 1 / Z0));
+        const b1 = stubNormSusceptance(l1, true, freqRatio);
+        const yIn2 = C.add(yL, C.c(0, b1));
+        const yIn1 = lineTransformNormY(yIn2, d, freqRatio);
+        const b2 = stubNormSusceptance(l2, true, freqRatio);
+        const yIn = C.add(yIn1, C.c(0, b2));
+        Zin = C.scale(C.inv(yIn), Z0);
+        gammaIn = zToGamma(Zin, Z0);
+        gammaLoad = zToGamma(ZL, Z0);
+
+        // Forbidden region check at f0
+        const sinVal = Math.sin(2 * Math.PI * d);
+        const gMax = Math.abs(sinVal) < 1e-4 ? 0 : 1 / (sinVal * sinVal);
+        const isForbidden = yL.re > gMax + 1e-6;
+        forbiddenInfo = { gMax, gLoad: yL.re, isForbidden, d };
+
+        const N = 24;
+        const seg1 = [];
+        for (let i = 0; i <= N; i++) {
+          const yi = C.add(yL, C.c(0, (b1 * i) / N));
+          seg1.push(normZToGamma(C.inv(yi)));
+        }
+        const seg2 = [];
+        for (let i = 0; i <= N; i++) {
+          const yi = lineTransformNormY(yIn2, (d * i) / N, freqRatio);
+          seg2.push(normZToGamma(C.inv(yi)));
+        }
+        const seg3 = [];
+        for (let i = 0; i <= N; i++) {
+          const yi = C.add(yIn1, C.c(0, (b2 * i) / N));
+          seg3.push(normZToGamma(C.inv(yi)));
+        }
+        pathPoints = [
+          { pts: seg1, color: '#bf8cff', label: 'Stub 1' },
+          { pts: seg2, color: '#ffb340', label: 'd' },
+          { pts: seg3, color: '#5ac8fa', label: 'Stub 2' }
+        ];
+      }
+      else if (m === 4) {
+        const { Z0, RL, XL, xs, bp, lossy, alphaL, lineLen } = state.m4;
+        Z0ref = Z0;
+        ZL = C.c(RL, XL);
+        gammaLoad = zToGamma(ZL, Z0);
+
+        if (lossy) {
+          Zin = lineTransformZ(ZL, Z0, lineLen, freqRatio, alphaL);
+          gammaIn = zToGamma(Zin, Z0);
+          lineLossFactor = Math.exp(-2 * alphaL);
+          const seg = [];
+          const N = 60;
+          for (let i = 0; i <= N; i++) {
+            const frac = i / N;
+            const zStep = lineTransformZ(ZL, Z0, lineLen * frac, freqRatio, alphaL * frac);
+            seg.push(zToGamma(zStep, Z0));
+          }
+          pathPoints = [{ pts: seg, color: '#ffb340', label: 'Lossy' }];
+        } else {
+          // L-Network: Shunt susceptance bp (scales with freqRatio if >0 cap, 1/freqRatio if <0 ind)
+          const bpEff = bp >= 0 ? bp * freqRatio : bp / freqRatio;
+          const xsEff = xs >= 0 ? xs * freqRatio : xs / freqRatio;
+          const yL = C.inv(C.scale(ZL, 1 / Z0));
+          const yMid = C.add(yL, C.c(0, bpEff));
+          const zMid = C.inv(yMid);
+          const zInNorm = C.add(zMid, C.c(0, xsEff));
+          Zin = C.scale(zInNorm, Z0);
+          gammaIn = zToGamma(Zin, Z0);
+
+          const N = 24;
+          const seg1 = [];
+          for (let i = 0; i <= N; i++) {
+            const yi = C.add(yL, C.c(0, (bpEff * i) / N));
+            seg1.push(normZToGamma(C.inv(yi)));
+          }
+          const seg2 = [];
+          for (let i = 0; i <= N; i++) {
+            const zi = C.add(zMid, C.c(0, (xsEff * i) / N));
+            seg2.push(normZToGamma(zi));
+          }
+          pathPoints = [
+            { pts: seg1, color: '#ffb340', label: 'Shunt' },
+            { pts: seg2, color: '#5ac8fa', label: 'Series' }
+          ];
+        }
+      }
+
+      const gMag = Math.min(0.9999, C.abs(gammaIn));
+      const gAng = (C.arg(gammaIn) * 180) / Math.PI;
+      const vswr = (1 + gMag) / (1 - gMag);
+      // Power delivered to the load, as a fraction of incident power.
+      // Lossless: 1 − |Γ_in|². Lossy line: (1 − |Γ_L|²)·e^(−2αl). Low reflection from loss is not a match.
+      const gL = Math.min(0.9999, C.abs(gammaLoad));
+      const eff = lineLossFactor < 1
+        ? Math.max(0, (1 - gL * gL) * lineLossFactor * 100)
+        : Math.max(0, (1 - gMag * gMag) * 100);
+      const zinNorm = C.scale(Zin, 1 / Z0ref);
+
+      return { Z0ref, ZL, Zin, zinNorm, gammaIn, gammaLoad, gMag, gAng, vswr, eff, pathPoints, forbiddenInfo, locus, lossy: lineLossFactor < 1 };
+    }
+
+    // Helper for Mission 3 frequency comparison curve (Solution A vs Solution B)
+    function evalDoubleStubGammaMag(l1, l2, freqRatio) {
+      const { Z0, RL, XL, d } = state.m3;
+      const yL = C.inv(C.scale(C.c(RL, XL), 1 / Z0));
+      const yIn2 = C.add(yL, C.c(0, stubNormSusceptance(l1, true, freqRatio)));
+      const yIn1 = lineTransformNormY(yIn2, d, freqRatio);
+      const yIn = C.add(yIn1, C.c(0, stubNormSusceptance(l2, true, freqRatio)));
+      const Zin = C.scale(C.inv(yIn), Z0);
+      return Math.min(1, C.abs(zToGamma(Zin, Z0)));
+    }
+
+    // =========================================================================
+    // 4. WEB AUDIO API SYNTHESIZER (RF REFLECTION SONIFICATION)
+    // =========================================================================
+    const audioEngine = {
+      ctx: null,
+      masterGain: null,
+      cleanGain: null,
+      noiseGain: null,
+      echoGain: null,
+      delayNode: null,
+      feedbackGain: null,
+      osc1: null,
+      osc2: null,
+      osc3: null,
+      initialized: false,
+
+      init() {
+        if (this.initialized) return;
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        this.ctx = new AudioCtx();
+
+        this.masterGain = this.ctx.createGain();
+        this.masterGain.gain.value = 0;
+        this.masterGain.connect(this.ctx.destination);
+
+        // Clean harmonic carrier (pleasant chord: A3 + E4 + A4)
+        this.cleanGain = this.ctx.createGain();
+        this.cleanGain.gain.value = 0.12;
+        const cleanFilter = this.ctx.createBiquadFilter();
+        cleanFilter.type = 'lowpass';
+        cleanFilter.frequency.value = 1200;
+        this.cleanGain.connect(cleanFilter);
+        cleanFilter.connect(this.masterGain);
+
+        this.osc1 = this.ctx.createOscillator();
+        this.osc2 = this.ctx.createOscillator();
+        this.osc3 = this.ctx.createOscillator();
+        this.osc1.type = 'sine';
+        this.osc2.type = 'triangle';
+        this.osc3.type = 'sine';
+        this.osc1.frequency.value = 220;
+        this.osc2.frequency.value = 330;
+        this.osc3.frequency.value = 440;
+
+        const g2 = this.ctx.createGain(); g2.gain.value = 0.28;
+        const g3 = this.ctx.createGain(); g3.gain.value = 0.16;
+        this.osc1.connect(this.cleanGain);
+        this.osc2.connect(g2); g2.connect(this.cleanGain);
+        this.osc3.connect(g3); g3.connect(this.cleanGain);
+
+        // Echo / Reflection Delay Line
+        this.delayNode = this.ctx.createDelay(1.0);
+        this.delayNode.delayTime.value = 0.12;
+        this.feedbackGain = this.ctx.createGain();
+        this.feedbackGain.gain.value = 0.0;
+        this.echoGain = this.ctx.createGain();
+        this.echoGain.gain.value = 0.0;
+
+        this.cleanGain.connect(this.delayNode);
+        this.delayNode.connect(this.feedbackGain);
+        this.feedbackGain.connect(this.delayNode);
+        this.delayNode.connect(this.echoGain);
+        this.echoGain.connect(this.masterGain);
+
+        // Filtered White Noise (RF Interference proportional to |Γ|^2)
+        const bufferSize = this.ctx.sampleRate * 2;
+        const noiseBuffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+        const data = noiseBuffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+
+        const noiseSource = this.ctx.createBufferSource();
+        noiseSource.buffer = noiseBuffer;
+        noiseSource.loop = true;
+
+        const bandpass = this.ctx.createBiquadFilter();
+        bandpass.type = 'bandpass';
+        bandpass.frequency.value = 1400;
+        bandpass.Q.value = 1.4;
+
+        this.noiseGain = this.ctx.createGain();
+        this.noiseGain.gain.value = 0.0;
+
+        noiseSource.connect(bandpass);
+        bandpass.connect(this.noiseGain);
+        this.noiseGain.connect(this.masterGain);
+
+        this.osc1.start();
+        this.osc2.start();
+        this.osc3.start();
+        noiseSource.start();
+        this.initialized = true;
+      },
+
+      setEnabled(on) {
+        if (on) {
+          this.init();
+          if (this.ctx.state === 'suspended') this.ctx.resume();
+          const now = this.ctx.currentTime;
+          this.masterGain.gain.cancelScheduledValues(now);
+          this.masterGain.gain.setValueAtTime(this.masterGain.gain.value, now);
+          this.masterGain.gain.linearRampToValueAtTime(0.65, now + 0.08);
+        } else if (this.initialized) {
+          const now = this.ctx.currentTime;
+          this.masterGain.gain.cancelScheduledValues(now);
+          this.masterGain.gain.setValueAtTime(this.masterGain.gain.value, now);
+          this.masterGain.gain.linearRampToValueAtTime(0.0, now + 0.08);
+        }
+      },
+
+      update(gMag, gAngDeg, freqRatio) {
+        if (!this.initialized || !state.audioEnabled) return;
+        const now = this.ctx.currentTime;
+        const g2 = gMag * gMag;
+        const cleanLevel = 0.03 + 0.16 * (1 - g2);
+        const noiseLevel = 0.24 * g2;
+        const echoLevel = 0.22 * gMag;
+        const fbLevel = Math.min(0.68, 0.55 * gMag);
+        // Delay modulated by reflection phase
+        const delaySec = 0.06 + 0.14 * ((gAngDeg + 180) / 360);
+        // Subtle pitch shift with frequency sweep
+        const baseFreq = 220 * (0.85 + 0.3 * (freqRatio - 0.5));
+
+        this.cleanGain.gain.linearRampToValueAtTime(cleanLevel, now + 0.05);
+        this.noiseGain.gain.linearRampToValueAtTime(noiseLevel, now + 0.05);
+        this.echoGain.gain.linearRampToValueAtTime(echoLevel, now + 0.05);
+        this.feedbackGain.gain.linearRampToValueAtTime(fbLevel, now + 0.05);
+        this.delayNode.delayTime.linearRampToValueAtTime(delaySec, now + 0.08);
+
+        this.osc1.frequency.linearRampToValueAtTime(baseFreq, now + 0.05);
+        this.osc2.frequency.linearRampToValueAtTime(baseFreq * 1.5, now + 0.05);
+        this.osc3.frequency.linearRampToValueAtTime(baseFreq * 2.0, now + 0.05);
+      }
+    };
+
+    // =========================================================================
+    // 5. HIGH-DPI CANVAS HELPERS & RENDERERS
+    // =========================================================================
+    // Canvas sizes come from a ResizeObserver, so the frame loop never forces a layout read.
+    const canvasSize = new Map();
+    const canvasRO = new ResizeObserver((entries) => {
+      for (const e of entries) {
+        canvasSize.set(e.target, { w: Math.max(1, Math.floor(e.contentRect.width)), h: Math.max(1, Math.floor(e.contentRect.height)) });
+      }
+    });
+    function setupCanvas(canvas) {
+      const dpr = window.devicePixelRatio || 1;
+      let size = canvasSize.get(canvas);
+      if (!size) {
+        const rect = canvas.getBoundingClientRect();
+        size = { w: Math.max(1, Math.floor(rect.width)), h: Math.max(1, Math.floor(rect.height)) };
+        canvasSize.set(canvas, size);
+        canvasRO.observe(canvas);
+      }
+      const { w, h } = size;
+      if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
+        canvas.width = Math.floor(w * dpr);
+        canvas.height = Math.floor(h * dpr);
+      }
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      return { ctx, w, h };
+    }
+
+    // --- 5A. SMITH CHART RENDERER ---
+    let smithGeo = { cx: 0, cy: 0, R: 100 };
+
+    function renderSmithChart(res) {
+      const canvas = document.getElementById('smithCanvas');
+      const { ctx, w, h } = setupCanvas(canvas);
+      ctx.clearRect(0, 0, w, h);
+
+      const cx = w / 2;
+      const cy = h / 2;
+      const R = Math.min(w, h) * 0.41;
+      smithGeo = { cx, cy, R };
+
+      const toXY = (g) => ({ x: cx + g.re * R, y: cy - g.im * R });
+      // Rotate a Z-gamma point by zyAnimProgress * 180 deg to animate Z <-> Y
+      const rotAngle = state.zyAnimProgress * Math.PI;
+      const rotG = (g) => C.mul(g, C.fromPolar(1, rotAngle));
+
+      // Outer WTG Wavelength Scale
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(cx, cy, R * 1.09, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.fillStyle = '#8e8e96';
+      ctx.font = '10px "JetBrains Mono", monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      for (let i = 0; i < 20; i++) {
+        const wl = i * 0.025; // 0 to 0.475λ
+        const ang = Math.PI - (wl / 0.5) * 2 * Math.PI; // 0λ at left (π), clockwise
+        const tx = cx + Math.cos(ang) * R * 1.15;
+        const ty = cy - Math.sin(ang) * R * 1.15;
+        const ix1 = cx + Math.cos(ang) * R * 1.03;
+        const iy1 = cy - Math.sin(ang) * R * 1.03;
+        const ix2 = cx + Math.cos(ang) * R * 1.09;
+        const iy2 = cy - Math.sin(ang) * R * 1.09;
+        ctx.beginPath();
+        ctx.moveTo(ix1, iy1);
+        ctx.lineTo(ix2, iy2);
+        ctx.stroke();
+        if (i % 2 === 0) {
+          ctx.fillText(wl.toFixed(2) + 'λ', tx, ty);
+        }
+      }
+      ctx.restore();
+
+      // Clip interior of unit circle for Smith grid
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, R, 0, Math.PI * 2);
+      ctx.clip();
+
+      // Constant r (or g) circles
+      const rVals = [0.2, 0.5, 1, 2, 5];
+      rVals.forEach((r) => {
+        const rad = R / (r + 1);
+        const xCenter = cx + (r / (r + 1)) * R;
+        ctx.beginPath();
+        ctx.arc(xCenter, cy, rad, 0, Math.PI * 2);
+        if (r === 1) {
+          ctx.strokeStyle = 'rgba(48, 209, 88, 0.55)'; // Target circle r=1 / g=1 (green = target)
+          ctx.lineWidth = 1.4;
+        } else {
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.10)';
+          ctx.lineWidth = 1;
+        }
+        ctx.stroke();
+      });
+
+      // Constant x (or b) arcs
+      const xVals = [0.2, 0.5, 1, 2, 5];
+      xVals.forEach((x) => {
+        const rad = R / x;
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.09)';
+        ctx.lineWidth = 1;
+        // Positive x (top)
+        ctx.beginPath();
+        ctx.arc(cx + R, cy - rad, rad, 0, Math.PI * 2);
+        ctx.stroke();
+        // Negative x (bottom)
+        ctx.beginPath();
+        ctx.arc(cx + R, cy + rad, rad, 0, Math.PI * 2);
+        ctx.stroke();
+      });
+
+      // Real axis
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(cx - R, cy);
+      ctx.lineTo(cx + R, cy);
+      ctx.stroke();
+
+      // Mission 3: Forbidden Region & Rotated g=1 Circle (when in Y-mode or Mission 3)
+      if (state.mission === 3 && res.forbiddenInfo) {
+        const { gMax, d } = res.forbiddenInfo;
+        // Circles are defined in the admittance plane (Γ_Y = −Γ_Z). Convert to Γ_Z, then apply
+        // the same display rotation as every other point, so they sit correctly in both Z and Y views.
+        const yPlaneToDisplay = (gY) => toXY(rotG(C.scale(gY, -1)));
+        // Forbidden region: g > gMax
+        if (gMax > 0) {
+          const fRad = R / (gMax + 1);
+          const fc = yPlaneToDisplay(C.c(gMax / (gMax + 1), 0));
+          ctx.fillStyle = 'rgba(255, 105, 97, 0.16)';
+          ctx.strokeStyle = 'rgba(255, 105, 97, 0.85)';
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.arc(fc.x, fc.y, fRad, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
+        // g=1 circle rotated toward the load by 2βd = 4πd/λ (counterclockwise in the Y plane)
+        const rcXY = yPlaneToDisplay(C.fromPolar(0.5, 4 * Math.PI * d));
+        ctx.strokeStyle = 'rgba(48, 209, 88, 0.75)'; // target circle for stub 1
+        ctx.lineWidth = 1.4;
+        ctx.setLineDash([5, 4]);
+        ctx.beginPath();
+        ctx.arc(rcXY.x, rcXY.y, R * 0.5, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      // Constant |Γ_L| circle
+      const gLoadDisp = rotG(res.gammaLoad);
+      const rLoad = C.abs(gLoadDisp) * R;
+      if (res.locus) {
+        ctx.strokeStyle = 'rgba(255, 106, 193, 0.45)';
+        ctx.lineWidth = 1.2;
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        res.locus.forEach((g, i) => {
+          const p = toXY(rotG(g));
+          if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+        });
+        ctx.stroke();
+        ctx.setLineDash([]);
+      } else if (rLoad > 2) {
+        ctx.strokeStyle = 'rgba(255, 106, 193, 0.35)';
+        ctx.lineWidth = 1.2;
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.arc(cx, cy, rLoad, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      // Matching Path Segments with Arrows
+      res.pathPoints.forEach((seg) => {
+        if (!seg.pts || seg.pts.length < 2) return;
+        ctx.strokeStyle = seg.color;
+        ctx.lineWidth = 2.4;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        seg.pts.forEach((g, idx) => {
+          const p = toXY(rotG(g));
+          if (idx === 0) ctx.moveTo(p.x, p.y);
+          else ctx.lineTo(p.x, p.y);
+        });
+        ctx.stroke();
+
+        // Arrowhead at midpoint of segment
+        const mid = Math.floor(seg.pts.length * 0.65);
+        if (mid > 0) {
+          const p1 = toXY(rotG(seg.pts[mid - 1]));
+          const p2 = toXY(rotG(seg.pts[mid]));
+          const dist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+          if (dist > 0.5) {
+            const ang = Math.atan2(p2.y - p1.y, p2.x - p1.x);
+            ctx.fillStyle = seg.color;
+            ctx.beginPath();
+            ctx.moveTo(p2.x, p2.y);
+            ctx.lineTo(p2.x - 8 * Math.cos(ang - 0.45), p2.y - 8 * Math.sin(ang - 0.45));
+            ctx.lineTo(p2.x - 8 * Math.cos(ang + 0.45), p2.y - 8 * Math.sin(ang + 0.45));
+            ctx.closePath();
+            ctx.fill();
+          }
+        }
+      });
+
+      ctx.restore(); // End clip
+
+      // Unit Circle Border
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(cx, cy, R, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Axis labels (r values)
+      ctx.fillStyle = '#a1a1aa';
+      ctx.font = '10px "JetBrains Mono", monospace';
+      ctx.textAlign = 'center';
+      rVals.forEach((r) => {
+        const gx = (r - 1) / (r + 1);
+        ctx.fillText(String(r), cx + gx * R, cy + 12);
+      });
+
+      // Center Crosshair (Matched Point)
+      ctx.strokeStyle = 'rgba(48, 209, 88, 0.8)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(cx - 6, cy); ctx.lineTo(cx + 6, cy);
+      ctx.moveTo(cx, cy - 6); ctx.lineTo(cx, cy + 6);
+      ctx.stroke();
+
+      // Probe from the real line: same Γ, rotated clockwise by 4πx/λ ("toward the generator")
+      if (scene.probeVisible > 0.02) {
+        const xl = scene.probeU * FEED_WAVES;
+        const theta = 4 * Math.PI * xl;
+        const pts = [];
+        const from = Math.max(0, theta - 2 * Math.PI + 0.05);
+        for (let i = 0; i <= 90; i++) {
+          const ph = from + (theta - from) * (i / 90);
+          pts.push(toXY(rotG(C.mul(res.gammaIn, C.fromPolar(1, -ph)))));
+        }
+        ctx.globalAlpha = scene.probeVisible;
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.75)';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        pts.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+        ctx.stroke();
+        const pp = pts[pts.length - 1];
+        ctx.fillStyle = '#08090a';
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(pp.x, pp.y, 7, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.arc(pp.x, pp.y, 2, 0, Math.PI * 2); ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+
+      // Load Point
+      const pLoad = toXY(gLoadDisp);
+      ctx.fillStyle = '#ff6ac1';
+      ctx.strokeStyle = '#08090a';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(pLoad.x, pLoad.y, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Input Point
+      const pIn = toXY(rotG(res.gammaIn));
+      if (res.gMag < 0.05 && !res.lossy) {
+        // Matched: a green ring around the input point, on the target
+        ctx.strokeStyle = 'rgba(48, 209, 88, 0.9)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(pIn.x, pIn.y, 11, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#ffffff';
+      ctx.strokeStyle = '#08090a';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(pIn.x, pIn.y, 6.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // --- 5B. THE REAL LINE ---
+    // One canvas, one x axis: the physical circuit on top (transmitter → feed line → matching network → antenna)
+    // and the standing wave on that same feed line underneath. Pulses show what the numbers mean:
+    // an echo comes back with amplitude |Γ_in|, the antenna radiates what is delivered, losses turn into heat.
+    const scene = {
+      t: 0,
+      pulses: [],      // { born, dir: -1 toward the load | +1 back to the transmitter, amp }
+      rings: [],       // radiated wavefronts at the antenna { born, strength }
+      lineHeat: [],    // heat flashes on a lossy line { born, amount }
+      txHeat: 0,       // reflected power that came back into the transmitter (decays)
+      nextPulse: 0.2,
+      probeU: 0.32,    // 0 = at the matching network, 1 = at the transmitter
+      probeVisible: 0, // 0..1
+      probeTarget: 0,
+      probeDragging: false,
+      probeUsed: false
+    };
+    const PULSE_PERIOD = 1.3;  // s between transmitted pulses
+    const PULSE_TRAVEL = 1.7;  // s to cross the drawn feed line
+    const RING_LIFE = 1.5;
+    const FEED_WAVES = 2;      // wavelengths of feed line drawn
+
+    function lineGeo(w, h) {
+      const padL = 12, padR = 12, txW = 44;
+      const netW = Math.max(150, Math.min(260, w * 0.32));
+      const xA = padL + 18;                 // antenna mast
+      const xNet = padL + netW;             // where the feed line meets the matching network
+      const xSrc = w - padR - txW;          // transmitter edge
+      const yLine = Math.round(h * 0.38);
+      const waveTop = h * 0.54, waveBot = h - 16;
+      return { padL, padR, txW, netW, xA, xNet, xSrc, yLine, waveTop, waveBot, waveMid: (waveTop + waveBot) / 2 };
+    }
+
+    const sceneColor = { t1: '#ffb340', t2: '#5ac8fa', t3: '#bf8cff', load: '#ff6ac1', bad: '#ff6961', ok: '#30d158' };
+
+    // Advance pulses, echoes, radiation and heat by dt seconds. Physics comes from the live circuit `res`.
+    function stepScene(res, dt) {
+      scene.t += dt;
+      const t = scene.t;
+      if (t >= scene.nextPulse) {
+        scene.pulses.push({ born: t, dir: -1, amp: 1 });
+        scene.nextPulse = t + PULSE_PERIOD;
+      }
+      const keep = [];
+      for (const p of scene.pulses) {
+        const age = (t - p.born) / PULSE_TRAVEL;
+        if (age < 1) { keep.push(p); continue; }
+        if (p.dir === -1) {
+          // The pulse reaches the network: |Γ_in| comes back, the delivered share radiates, the rest of the
+          // forward power on a lossy line became heat.
+          if (res.gMag > 0.01) keep.push({ born: p.born + PULSE_TRAVEL, dir: 1, amp: res.gMag });
+          scene.rings.push({ born: p.born + PULSE_TRAVEL + 0.18, strength: res.eff / 100 });
+          const heat = Math.max(0, 1 - res.gMag * res.gMag - res.eff / 100);
+          if (res.lossy && heat > 0.02) scene.lineHeat.push({ born: p.born + PULSE_TRAVEL, amount: heat });
+        } else {
+          scene.txHeat = Math.min(1.2, scene.txHeat + p.amp * p.amp); // reflected power lands in the transmitter
+        }
+      }
+      scene.pulses = keep;
+      scene.rings = scene.rings.filter((r) => t - r.born < RING_LIFE);
+      scene.lineHeat = scene.lineHeat.filter((r) => t - r.born < 1.2);
+      scene.txHeat *= Math.exp(-dt * 1.6);
+      const k = reduceMotion.matches ? 1 : Math.min(1, dt * 12);
+      scene.probeVisible += (scene.probeTarget - scene.probeVisible) * k;
+    }
+
+    // Γ seen at distance xλ from the network toward the transmitter: Γ_in·e^(−j4πx/λ) (clockwise on the chart).
+    const gammaAt = (res, xLambda) => C.mul(res.gammaIn, C.fromPolar(1, -4 * Math.PI * xLambda));
+
+    function drawComponent(ctx, kind, x1, y1, x2, y2, color) {
+      // kind: 'L' inductor, 'C' capacitor, 'wire'. Drawn between two points along a straight segment.
+      const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy), ux = dx / len, uy = dy / len;
+      const nx = -uy, ny = ux, mid = len / 2, half = 9;
+      const P = (s, n = 0) => [x1 + ux * s + nx * n, y1 + uy * s + ny * n];
+      ctx.strokeStyle = color;
+      ctx.beginPath();
+      if (kind === 'C') {
+        ctx.moveTo(...P(0)); ctx.lineTo(...P(mid - 3));
+        ctx.moveTo(...P(mid + 3)); ctx.lineTo(...P(len));
+        ctx.stroke();
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(...P(mid - 3, -8)); ctx.lineTo(...P(mid - 3, 8));
+        ctx.moveTo(...P(mid + 3, -8)); ctx.lineTo(...P(mid + 3, 8));
+      } else if (kind === 'L') {
+        ctx.moveTo(...P(0)); ctx.lineTo(...P(mid - half));
+        for (let i = 0; i < 3; i++) {
+          const s0 = mid - half + i * 6;
+          for (let a = 0; a <= 8; a++) {
+            const th = Math.PI * a / 8;
+            ctx.lineTo(...P(s0 + 3 - 3 * Math.cos(th), -5 * Math.sin(th)));
+          }
+        }
+        ctx.lineTo(...P(len));
+      } else {
+        ctx.moveTo(...P(0)); ctx.lineTo(...P(len));
+      }
+      ctx.stroke();
+    }
+
+    function drawGround(ctx, x, y, color) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(x - 7, y); ctx.lineTo(x + 7, y);
+      ctx.moveTo(x - 4.5, y + 3); ctx.lineTo(x + 4.5, y + 3);
+      ctx.moveTo(x - 2, y + 6); ctx.lineTo(x + 2, y + 6);
+      ctx.stroke();
+    }
+
+    // A stub branching up from the line. End: short (bar) or open (small gap + ring).
+    function drawStub(ctx, x, yLine, lenLambda, color, isShort, label) {
+      const maxH = yLine - 14;
+      const hgt = Math.max(6, (lenLambda / 0.5) * maxH);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(x, yLine); ctx.lineTo(x, yLine - hgt);
+      ctx.stroke();
+      if (isShort) {
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(x - 6, yLine - hgt); ctx.lineTo(x + 6, yLine - hgt); ctx.stroke();
+      } else {
+        ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.arc(x, yLine - hgt - 3, 2.5, 0, Math.PI * 2); ctx.stroke();
+      }
+      ctx.fillStyle = color;
+      ctx.font = '11px "JetBrains Mono", monospace';
+      ctx.textAlign = 'left';
+      ctx.fillText(label, x + 6, yLine - Math.min(hgt, maxH) / 2);
+    }
+
+    function segLabel(ctx, text, x, y, color) {
+      ctx.fillStyle = color;
+      ctx.font = '11px "JetBrains Mono", monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(text, x, y);
+    }
+
+    function renderLineScene(res) {
+      const canvas = document.getElementById('lineCanvas');
+      const { ctx, w, h } = setupCanvas(canvas);
+      ctx.clearRect(0, 0, w, h);
+      const g = lineGeo(w, h);
+      const { xA, xNet, xSrc, yLine } = g;
+      const spanX = xSrc - xNet;
+      const t = scene.t;
+      const still = reduceMotion.matches;
+      ctx.lineCap = 'round';
+      ctx.textBaseline = 'middle';
+
+      // ---------- Lossy-line heat (behind everything) ----------
+      const m = state.mission;
+      const lossyNet = m === 4 && state.m4.lossy;
+
+      // ---------- Feed line (coax) ----------
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.05)';
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.roundRect(xNet, yLine - 5, spanX, 10, 5);
+      ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+      ctx.beginPath(); ctx.moveTo(xNet, yLine); ctx.lineTo(xSrc, yLine); ctx.stroke();
+
+      // ---------- Transmitter ----------
+      const txX = xSrc, txY = yLine - 18;
+      if (scene.txHeat > 0.01) {
+        const glow = ctx.createRadialGradient(txX + g.txW / 2, yLine, 4, txX + g.txW / 2, yLine, 46);
+        glow.addColorStop(0, `rgba(255, 105, 97, ${0.55 * Math.min(1, scene.txHeat)})`);
+        glow.addColorStop(1, 'rgba(255, 105, 97, 0)');
+        ctx.fillStyle = glow;
+        ctx.fillRect(txX - 40, yLine - 50, g.txW + 80, 100);
+      }
+      ctx.fillStyle = '#1c1d21';
+      ctx.strokeStyle = scene.txHeat > 0.05 ? `rgba(255, 105, 97, ${Math.min(0.9, 0.2 + scene.txHeat)})` : 'rgba(255, 255, 255, 0.16)';
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.roundRect(txX, txY, g.txW, 36, 8); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.8)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      for (let i = 0; i <= 20; i++) {
+        const x = txX + 10 + (i / 20) * (g.txW - 20);
+        const y = yLine - 4 - Math.sin((i / 20) * Math.PI * 2 + (still ? 0 : t * 6)) * 5;
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+      ctx.fillStyle = '#8e8e96';
+      ctx.font = '10px "JetBrains Mono", monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('TX', txX + g.txW / 2, yLine + 9);
+      ctx.font = '11px Heebo, sans-serif';
+      ctx.fillText('משדר', txX + g.txW / 2, txY + 50);
+
+      // ---------- Matching network + load zone ----------
+      const nx0 = xA + 10, nx1 = xNet;            // network spans nx0..nx1 along the line
+      const nW = nx1 - nx0;
+      const lead = (x0, x1, color = 'rgba(255, 255, 255, 0.35)', width = 1.6) => {
+        ctx.strokeStyle = color; ctx.lineWidth = width;
+        ctx.beginPath(); ctx.moveTo(x0, yLine); ctx.lineTo(x1, yLine); ctx.stroke();
+      };
+      lead(xA, nx0);
+
+      if (m === 1) {
+        // λ/4 transformer next to the feed line, then line 3 (length l₃) to the antenna.
+        // Conductor thickness follows impedance: a higher Z₀ is a thinner line.
+        const qW = nW * 0.42;
+        const zW = Math.max(1.5, Math.min(7, 9 - state.m1.Z02 / 18));
+        const l3W = (state.m1.l3 / 0.25) * (nW - qW - 8);
+        lead(nx1 - qW, nx1, sceneColor.t2, zW);
+        segLabel(ctx, 'λ/4', nx1 - qW / 2, yLine - 16, sceneColor.t2);
+        lead(nx0, nx1 - qW, 'rgba(255, 255, 255, 0.3)', 3.5);
+        if (l3W > 1) {
+          lead(nx1 - qW - l3W, nx1 - qW, sceneColor.t1, 3.5);
+          segLabel(ctx, 'l₃', nx1 - qW - l3W / 2, yLine - 16, sceneColor.t1);
+        }
+      } else if (m === 2) {
+        const xj = nx0 + (state.m2.d / 0.5) * (nW - 6);
+        lead(nx0, nx1);
+        if (xj - nx0 > 1) {
+          lead(nx0, xj, sceneColor.t1, 2.4);
+          segLabel(ctx, 'd', (nx0 + xj) / 2, yLine + 14, sceneColor.t1);
+        }
+        drawStub(ctx, xj, yLine, state.m2.l, sceneColor.t2, state.m2.stubType === 'short', 'l');
+      } else if (m === 3) {
+        const x1 = nx0 + 4;
+        const x2 = x1 + (state.m3.d / 0.5) * (nW - 10);
+        lead(nx0, nx1);
+        lead(x1, x2, sceneColor.t1, 2.4);
+        segLabel(ctx, 'd', (x1 + x2) / 2, yLine + 14, sceneColor.t1);
+        drawStub(ctx, x1, yLine, state.m3.l1, sceneColor.t3, true, 'l₁');
+        drawStub(ctx, x2, yLine, state.m3.l2, sceneColor.t2, true, 'l₂');
+      } else if (m === 4) {
+        if (lossyNet) {
+          // The lossy cable glows with the heat each pulse leaves in it.
+          let heat = 0;
+          for (const f of scene.lineHeat) heat = Math.max(heat, f.amount * (1 - (t - f.born) / 1.2));
+          if (still) heat = Math.max(0, 1 - res.gMag * res.gMag - res.eff / 100);
+          if (heat > 0.01) {
+            ctx.strokeStyle = `rgba(255, 105, 97, ${0.6 * heat})`;
+            ctx.lineWidth = 12;
+            ctx.beginPath(); ctx.moveTo(nx0 + 4, yLine); ctx.lineTo(nx1 - 4, yLine); ctx.stroke();
+          }
+          ctx.setLineDash([2, 3]);
+          lead(nx0, nx1, sceneColor.t1, 3);
+          ctx.setLineDash([]);
+          segLabel(ctx, `αl = ${state.m4.alphaL.toFixed(2)}`, (nx0 + nx1) / 2, yLine - 16, sceneColor.t1);
+        } else {
+          // L-network: shunt element at the load side, series element toward the feed line.
+          const xs = state.m4.xs, bp = state.m4.bp;
+          const xShunt = nx0 + nW * 0.3;
+          const sx0 = nx0 + nW * 0.5, sx1 = nx0 + nW * 0.9;
+          lead(nx0, sx0);
+          lead(sx1, nx1);
+          if (Math.abs(xs) > 0.02) drawComponent(ctx, xs > 0 ? 'L' : 'C', sx0, yLine, sx1, yLine, sceneColor.t2);
+          else lead(sx0, sx1);
+          ctx.lineWidth = 1.6;
+          if (Math.abs(bp) > 0.02) {
+            drawComponent(ctx, bp > 0 ? 'C' : 'L', xShunt, yLine, xShunt, yLine + 30, sceneColor.t1);
+            drawGround(ctx, xShunt, yLine + 30, sceneColor.t1);
+          }
+          segLabel(ctx, Math.abs(xs) > 0.02 ? (xs > 0 ? 'L טורי' : 'C טורי') : '', (sx0 + sx1) / 2, yLine - 16, sceneColor.t2);
+          if (Math.abs(bp) > 0.02) {
+            ctx.fillStyle = sceneColor.t1; ctx.font = '11px Heebo, sans-serif'; ctx.textAlign = 'right';
+            ctx.fillText(bp > 0 ? 'C מקבילי' : 'L מקבילי', xShunt - 10, yLine + 20);
+          }
+        }
+      }
+
+      // Junction dot where the feed line meets the network
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
+      ctx.beginPath(); ctx.arc(xNet, yLine, 2.5, 0, Math.PI * 2); ctx.fill();
+
+      // ---------- Antenna and its radiated wavefronts ----------
+      const tipY = yLine - 40;
+      ctx.save();
+      ctx.beginPath(); ctx.rect(0, 0, nx1 - 6, g.waveTop - 10); ctx.clip();
+      const ringMax = Math.min(nW * 0.95, yLine);
+      if (still) {
+        // Static picture: three wavefronts whose brightness is the delivered power.
+        const s = res.eff / 100;
+        for (let i = 1; i <= 3; i++) {
+          ctx.strokeStyle = `rgba(255, 255, 255, ${0.5 * s * (1 - i / 4)})`;
+          ctx.lineWidth = 1.4;
+          ctx.beginPath(); ctx.arc(xA, tipY, (ringMax * i) / 3.3, Math.PI * 1.02, Math.PI * 1.98); ctx.stroke();
+        }
+      } else {
+        for (const r of scene.rings) {
+          const p = (t - r.born) / RING_LIFE;
+          if (p < 0) continue;
+          const a = r.strength * (1 - p) * (r.burst ? 0.9 : 0.6);
+          if (a < 0.01) continue;
+          ctx.strokeStyle = r.burst ? `rgba(48, 209, 88, ${a})` : `rgba(255, 255, 255, ${a})`;
+          ctx.lineWidth = r.burst ? 2.4 : 1.4 + r.strength;
+          ctx.beginPath(); ctx.arc(xA, tipY, 6 + p * ringMax, Math.PI * 1.02, Math.PI * 1.98); ctx.stroke();
+        }
+      }
+      ctx.restore();
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(xA, yLine); ctx.lineTo(xA, tipY);
+      ctx.moveTo(xA - 9, tipY - 8); ctx.lineTo(xA, tipY); ctx.lineTo(xA + 9, tipY - 8);
+      ctx.stroke();
+      ctx.fillStyle = sceneColor.load;
+      ctx.beginPath(); ctx.arc(xA, yLine, 4, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#8e8e96';
+      ctx.font = '11px Heebo, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('אנטנה', xA, yLine + 16);
+
+      // ---------- Pulses on the feed line ----------
+      const drawPacket = (uc, amp, color) => {
+        const sigma = 0.05, k = 2 * Math.PI / 0.035;
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        let started = false;
+        for (let i = -40; i <= 40; i++) {
+          const du = (i / 40) * sigma * 2.6;
+          const u = uc + du;
+          if (u < 0 || u > 1) continue;
+          const env = Math.exp(-(du * du) / (2 * sigma * sigma));
+          const y = yLine - 14 * amp * env * Math.sin(k * du);
+          const x = xNet + u * spanX;
+          if (!started) { ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      };
+      if (still) {
+        // Static: power-flow arrows. Thickness = power.
+        const arrow = (x0, x1, y, width, color) => {
+          ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = width;
+          ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke();
+          const dir = Math.sign(x1 - x0);
+          ctx.beginPath(); ctx.moveTo(x1 + dir * 6, y); ctx.lineTo(x1 - dir * 2, y - 5); ctx.lineTo(x1 - dir * 2, y + 5); ctx.fill();
+        };
+        arrow(xSrc - 20, xNet + 30, yLine - 16, 3, 'rgba(255, 255, 255, 0.85)');
+        const rp = res.gMag * res.gMag;
+        if (rp > 0.002) arrow(xNet + 30, xSrc - 20, yLine + 16, Math.max(1, 3 * rp), sceneColor.load);
+      } else {
+        for (const p of scene.pulses) {
+          const age = (t - p.born) / PULSE_TRAVEL;
+          if (p.dir === -1) drawPacket(1 - age, 1, 'rgba(255, 255, 255, 0.9)');
+          else drawPacket(age, p.amp, sceneColor.load);
+        }
+      }
+
+      // ---------- Standing wave on the same feed line ----------
+      const midY = g.waveMid;
+      const amp = (g.waveBot - g.waveTop) * 0.27;
+      const N = 160;
+      const gMag = res.gMag, gAng = C.arg(res.gammaIn);
+      const X = (u) => xNet + u * spanX;
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(xNet, midY); ctx.lineTo(xSrc, midY); ctx.stroke();
+      ctx.fillStyle = '#8e8e96';
+      ctx.font = '10px "JetBrains Mono", monospace';
+      ctx.textAlign = 'left';
+      ctx.fillText('|V|', g.padL, midY - amp * 0.9);
+      // λ/4 ticks along the line
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.10)';
+      for (let q = 0; q <= FEED_WAVES * 4; q++) {
+        const x = X(q / (FEED_WAVES * 4));
+        ctx.beginPath(); ctx.moveTo(x, g.waveBot - 4); ctx.lineTo(x, g.waveBot); ctx.stroke();
+      }
+      const phase = state.wavePhase;
+      const wave = (fn, color, width) => {
+        ctx.strokeStyle = color; ctx.lineWidth = width; ctx.beginPath();
+        for (let i = 0; i <= N; i++) {
+          const u = i / N, bz = (1 - u) * FEED_WAVES * 2 * Math.PI;
+          const y = fn(bz);
+          if (i === 0) ctx.moveTo(X(u), y); else ctx.lineTo(X(u), y);
+        }
+        ctx.stroke();
+      };
+      wave((bz) => midY - amp * Math.cos(phase - bz), 'rgba(255, 255, 255, 0.32)', 1.3);
+      if (gMag > 0.01) wave((bz) => midY - amp * gMag * Math.cos(phase + bz + gAng), 'rgba(255, 106, 193, 0.8)', 1.3);
+      const env = (bz) => Math.sqrt(1 + gMag * gMag + 2 * gMag * Math.cos(2 * bz + gAng));
+      wave((bz) => midY - amp * env(bz) * 0.92, '#ffffff', 2);
+      wave((bz) => midY + amp * env(bz) * 0.92, '#ffffff', 2);
+
+      // ---------- Probe: one position, three views ----------
+      const pv = scene.probeVisible;
+      if (pv > 0.02) {
+        const u = scene.probeU, x = X(u), xl = u * FEED_WAVES;
+        const bz = (1 - u) * FEED_WAVES * 2 * Math.PI;
+        ctx.globalAlpha = pv;
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
+        ctx.lineWidth = 1;
+        ctx.setLineDash([3, 3]);
+        ctx.beginPath(); ctx.moveTo(x, yLine - 26); ctx.lineTo(x, g.waveBot); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = '#08090a';
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(x, yLine, 6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.arc(x, midY - amp * env(bz) * 0.92, 3.5, 0, Math.PI * 2); ctx.fill();
+        // Readout tag: distance from the network and the impedance seen there
+        const gp = gammaAt(res, xl);
+        let zp = gammaToNormZ(gp);
+        const isY = state.admittanceMode;
+        if (isY) zp = C.inv(zp);
+        const text = `${xl.toFixed(2)}λ · ${isY ? 'ȳ' : 'z̄'} = ${C.fmt(zp, 2)}`;
+        ctx.font = '11px "JetBrains Mono", monospace';
+        const tw = ctx.measureText(text).width + 14;
+        const tx = Math.min(Math.max(x - tw / 2, xNet), xSrc - tw);
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.roundRect(tx, yLine - 44, tw, 18, 6); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#f4f4f5';
+        ctx.textAlign = 'left';
+        ctx.fillText(text, tx + 7, yLine - 35);
+        ctx.globalAlpha = 1;
+      }
+    }
+
+    // --- 5C. BANDWIDTH GRAPH |Γ_in(f)| RENDERER ---
+    function renderBandwidthGraph(res) {
+      const canvas = document.getElementById('bwCanvas');
+      const { ctx, w, h } = setupCanvas(canvas);
+      ctx.clearRect(0, 0, w, h);
+
+      const padL = 32, padR = 12, padT = 12, padB = 22;
+      const plotW = w - padL - padR;
+      const plotH = h - padT - padB;
+
+      // Grid lines
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+      ctx.lineWidth = 1;
+      ctx.fillStyle = '#8e8e96';
+      ctx.font = '10px "JetBrains Mono", monospace';
+
+      [0, 0.5, 1.0].forEach((val) => {
+        const y = padT + (1 - val) * plotH;
+        ctx.beginPath();
+        ctx.moveTo(padL, y); ctx.lineTo(w - padR, y);
+        ctx.stroke();
+        ctx.textAlign = 'right';
+        ctx.fillText(val.toFixed(1), padL - 5, y + 3);
+      });
+
+      [0.5, 1.0, 1.5].forEach((f) => {
+        const x = padL + ((f - 0.5) / 1.0) * plotW;
+        ctx.beginPath();
+        ctx.moveTo(x, padT); ctx.lineTo(x, h - padB);
+        ctx.stroke();
+        ctx.textAlign = 'center';
+        ctx.fillText(f === 1 ? 'f₀' : f.toFixed(1) + 'f₀', x, h - 7);
+      });
+
+      const N = 100;
+
+      // Mission 3 Solvable Preset: Overlay Sol A & Sol B curves for direct comparison!
+      if (state.mission === 3 && state.m3.preset === 'solvable' && Math.abs(state.m3.d - 0.125) < 0.005) {
+        // Sol B (Amber dashed)
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+        ctx.lineWidth = 1.4;
+        ctx.setLineDash([4, 3]);
+        ctx.beginPath();
+        for (let i = 0; i <= N; i++) {
+          const f = 0.5 + (i / N);
+          const gm = evalDoubleStubGammaMag(0.396, 0.454, f);
+          const x = padL + (i / N) * plotW;
+          const y = padT + (1 - gm) * plotH;
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Sol A (Emerald subtle)
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        for (let i = 0; i <= N; i++) {
+          const f = 0.5 + (i / N);
+          const gm = evalDoubleStubGammaMag(0.232, 0.100, f);
+          const x = padL + (i / N) * plotW;
+          const y = padT + (1 - gm) * plotH;
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      }
+
+      // Current active circuit curve (Cyan)
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      for (let i = 0; i <= N; i++) {
+        const f = 0.5 + (i / N);
+        const r = evaluateCircuit(f);
+        const x = padL + (i / N) * plotW;
+        const y = padT + (1 - r.gMag) * plotH;
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+
+      // Current frequency marker dot
+      const curX = padL + ((state.freqRatio - 0.5) / 1.0) * plotW;
+      const curY = padT + (1 - res.gMag) * plotH;
+      ctx.fillStyle = '#ffffff';
+      ctx.strokeStyle = '#08090a';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(curX, curY, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // --- 5D. AUDIO VISUALIZER RENDERER ---
+    function renderAudioVis(res) {
+      const canvas = document.getElementById('audioVisCanvas');
+      const { ctx, w, h } = setupCanvas(canvas);
+      ctx.clearRect(0, 0, w, h);
+
+      const midY = h / 2;
+      const g2 = res.gMag * res.gMag;
+      const isMatched = res.gMag < 0.05;
+      ctx.strokeStyle = isMatched ? '#30d158' : (res.gMag < 0.35 ? 'rgba(255, 255, 255, 0.7)' : '#ff6961');
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+
+      const steps = 70;
+      for (let i = 0; i <= steps; i++) {
+        const u = i / steps;
+        const x = u * w;
+        const clean = Math.sin(u * Math.PI * 6 + state.wavePhase * 1.8) * (1 - g2 * 0.5) * (h * 0.32);
+        const noise = (Math.random() * 2 - 1) * g2 * (h * 0.42);
+        const y = midY + clean + noise;
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+
+    // =========================================================================
+    // 6. DYNAMIC UI CONTROLS BUILDER
+    // =========================================================================
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+    // Replays a CSS entrance animation on an element.
+    function replay(el, cls = 'appear') {
+      if (!el) return;
+      el.classList.remove(cls);
+      void el.offsetWidth;
+      el.classList.add(cls);
+    }
+
+    // trace: 't1' | 't2' | 't3' | '' — the slider takes the color of the path segment it draws.
+    const fillPct = (v, min, max) => `${((v - min) / (max - min)) * 100}%`;
+    function sliderHTML(id, label, val, min, max, step, unit = '', trace = '') {
+      const sw = trace ? `<span class="swatch" style="background:var(--${trace})"></span>` : '';
+      return `
+        <div class="flex flex-col gap-2">
+          <div class="flex items-center justify-between text-sm">
+            <label for="${id}" class="flex items-center gap-2 text-slate-300">${sw}${label}</label>
+            <span class="mono text-white"><span id="${id}_val">${Number(val).toFixed(step < 0.01 ? 3 : 2)}</span><span class="text-slate-500"> ${unit}</span></span>
+          </div>
+          <input id="${id}" type="range" min="${min}" max="${max}" step="${step}" value="${val}" class="${trace}" style="--p:${fillPct(val, min, max)}" />
+        </div>
+      `;
+    }
+    const setFill = (el) => el.style.setProperty('--p', fillPct(parseFloat(el.value), parseFloat(el.min), parseFloat(el.max)));
+
+    const segBtn = (id, label, on) =>
+      `<button id="${id}" aria-pressed="${on}" class="btn btn-secondary px-3.5 min-h-[36px] text-[13px] ${on ? 'seg-on' : 'text-slate-300'}">${label}</button>`;
+
+    function buildControlsPanel() {
+      const panel = document.getElementById('controlsPanel');
+      const m = state.mission;
+      document.getElementById('dragHint').classList.toggle('hidden', m !== 4);
+
+      if (m === 1) {
+        panel.innerHTML = `
+          <dl class="grid grid-cols-3 gap-px text-center text-xs bg-white/[0.07] rounded-xl overflow-hidden border border-white/[0.07]">
+            <div class="bg-[#1c1d21] py-2"><dt class="text-slate-500">הזנה</dt><dd class=\"text-slate-200\">${tex('75\\,\\Omega')}</dd></div>
+            <div class="bg-[#1c1d21] py-2"><dt class="text-slate-500">קו 3</dt><dd class=\"text-slate-200\">${tex('25\\,\\Omega')}</dd></div>
+            <div class="bg-[#1c1d21] py-2"><dt class="text-slate-500">עומס</dt><dd style=\"color:var(--t-load)\">${tex('50+j25\\,\\Omega')}</dd></div>
+          </dl>
+          ${sliderHTML('m1_l3', 'אורך ' + tex('l_3'), state.m1.l3, 0, 0.25, 0.001, 'λ', 't1')}
+          ${sliderHTML('m1_Z02', 'עכבת שנאי ' + tex('Z_{02}'), state.m1.Z02, 20, 140, 0.1, 'Ω', 't2')}
+        `;
+        bindSlider('m1_l3', (v) => { state.m1.l3 = v; });
+        bindSlider('m1_Z02', (v) => { state.m1.Z02 = v; });
+      }
+      else if (m === 2) {
+        panel.innerHTML = `
+          <div class="flex items-center justify-between gap-2 text-sm">
+            <span class="text-slate-300">סוג גדם</span>
+            <div class="flex gap-1.5">
+              ${segBtn('m2_short', 'מקוצר', state.m2.stubType === 'short')}
+              ${segBtn('m2_open', 'פתוח', state.m2.stubType === 'open')}
+            </div>
+          </div>
+          ${sliderHTML('m2_d', 'מרחק מהעומס ' + tex('d'), state.m2.d, 0, 0.5, 0.001, 'λ', 't1')}
+          ${sliderHTML('m2_l', 'אורך גדם ' + tex('l'), state.m2.l, 0.005, 0.495, 0.001, 'λ', 't2')}
+        `;
+        document.getElementById('m2_short').onclick = () => { userAction(); state.m2.stubType = 'short'; buildControlsPanel(); };
+        document.getElementById('m2_open').onclick = () => { userAction(); state.m2.stubType = 'open'; buildControlsPanel(); };
+        bindSlider('m2_d', (v) => { state.m2.d = v; });
+        bindSlider('m2_l', (v) => { state.m2.l = v; });
+      }
+      else if (m === 3) {
+        const solv = state.m3.preset === 'solvable';
+        panel.innerHTML = `
+          <div class="grid grid-cols-2 gap-2 text-sm">
+            <button id="m3_pre_solv" aria-pressed="${solv}" class="btn btn-secondary flex-col !gap-0 p-2 min-h-[48px] ${solv ? 'seg-on' : 'text-slate-400'}">
+              עומס פתיר<span class=\"text-[11px] font-normal opacity-70\">${tex('60-j80\\,\\Omega')}</span>
+            </button>
+            <button id="m3_pre_forb" aria-pressed="${!solv}" class="btn btn-secondary flex-col !gap-0 p-2 min-h-[48px] ${!solv ? 'seg-on' : 'text-slate-400'}">
+              עומס אסור<span class=\"text-[11px] font-normal opacity-70\">${tex('11.5-j7.7\\,\\Omega')}</span>
+            </button>
+          </div>
+          ${solv ? `
+            <div class="grid grid-cols-2 gap-2 text-xs">
+              <button id="m3_solA" class="btn btn-secondary flex-col !gap-0 py-1.5 px-2 min-h-[48px]">
+                <span>━ A · סרט רחב</span><span class=\"text-[11px] font-normal text-slate-400\">${tex('0.232\\lambda,\\ 0.100\\lambda')}</span>
+              </button>
+              <button id="m3_solB" class="btn btn-secondary flex-col !gap-0 py-1.5 px-2 min-h-[48px]">
+                <span>┅ B · סרט צר</span><span class=\"text-[11px] font-normal text-slate-400\">${tex('0.396\\lambda,\\ 0.454\\lambda')}</span>
+              </button>
+            </div>
+          ` : ''}
+          ${sliderHTML('m3_l1', 'גדם 1 (בעומס) ' + tex('l_1'), state.m3.l1, 0.005, 0.495, 0.001, 'λ', 't3')}
+          ${sliderHTML('m3_d', 'מרחק בין הגדמים ' + tex('d'), state.m3.d, 0.04, 0.46, 0.005, 'λ', 't1')}
+          ${sliderHTML('m3_l2', 'גדם 2 (בכניסה) ' + tex('l_2'), state.m3.l2, 0.005, 0.495, 0.001, 'λ', 't2')}
+        `;
+        // Presets and ready-made solutions don't count as solving the mission on your own.
+        document.getElementById('m3_pre_solv').onclick = () => {
+          state.userDriven = false; setM3Preset('solvable'); state.m3.d = 0.125; state.m3.l1 = 0.25; state.m3.l2 = 0.25; buildControlsPanel();
+        };
+        document.getElementById('m3_pre_forb').onclick = () => {
+          state.userDriven = false; setM3Preset('forbidden'); state.m3.d = 0.125; state.m3.l1 = 0.25; state.m3.l2 = 0.25; buildControlsPanel();
+        };
+        const btnA = document.getElementById('m3_solA');
+        const btnB = document.getElementById('m3_solB');
+        if (btnA) btnA.onclick = () => { state.userDriven = false; startTween(3, { d: 0.125, l1: 0.232, l2: 0.100 }); };
+        if (btnB) btnB.onclick = () => { state.userDriven = false; startTween(3, { d: 0.125, l1: 0.396, l2: 0.454 }); };
+        bindSlider('m3_d', (v) => { state.m3.d = v; });
+        bindSlider('m3_l1', (v) => { state.m3.l1 = v; });
+        bindSlider('m3_l2', (v) => { state.m3.l2 = v; });
+      }
+      else if (m === 4) {
+        const numField = (id, label, val, min, max, step) => `
+          <label class="flex flex-col gap-1">
+            <span class="text-[11px] text-slate-500">${label}</span>
+            <input id="${id}" type="number" inputmode="decimal" min="${min}" max="${max}" step="${step}" value="${val}" class="mono bg-[#1c1d21] border border-white/10 rounded-lg px-2 py-1.5 min-h-[36px] text-white text-sm" />
+          </label>`;
+        panel.innerHTML = `
+          <div class="grid grid-cols-3 gap-2">
+            ${numField('m4_RL', tex('R_L\;[\\Omega]'), state.m4.RL.toFixed(1), 0, 500, 1)}
+            ${numField('m4_XL', tex('X_L\;[\\Omega]'), state.m4.XL.toFixed(1), -500, 500, 1)}
+            ${numField('m4_Z0', tex('Z_0\;[\\Omega]'), state.m4.Z0, 10, 200, 5)}
+          </div>
+          <label class="flex items-center justify-between bg-[#1c1d21] px-3 py-2.5 min-h-[44px] rounded-xl border border-white/[0.07] text-sm cursor-pointer">
+            <span class="text-slate-200">קו עם הפסדים</span>
+            <input id="m4_lossy" type="checkbox" ${state.m4.lossy ? 'checked' : ''} class="w-5 h-5 cursor-pointer" />
+          </label>
+          ${state.m4.lossy ? `
+            ${sliderHTML('m4_lineLen', 'אורך קו', state.m4.lineLen, 0.05, 1.0, 0.01, 'λ', 't1')}
+            ${sliderHTML('m4_alphaL', 'ניחות ' + tex('\\alpha l'), state.m4.alphaL, 0.02, 1.5, 0.02, 'Np', '')}
+            <p class=\"text-xs text-slate-400 leading-relaxed\">${tex('|\\Gamma_{\\mathrm{in}}|')} יורד, אבל גם ההספק שמגיע לעומס. הפסד אינו תיאום.</p>
+          ` : `
+            ${sliderHTML('m4_bp', 'מקבילי ' + tex('b_p') + ' · על מעגל ' + tex('g'), state.m4.bp, -3, 3, 0.02, '', 't1')}
+            ${sliderHTML('m4_xs', 'טורי ' + tex('x_s') + ' · על מעגל ' + tex('r'), state.m4.xs, -3, 3, 0.02, '', 't2')}
+          `}
+        `;
+        document.getElementById('m4_RL').oninput = (e) => { userAction(); state.m4.RL = Math.max(0, parseFloat(e.target.value) || 0); };
+        document.getElementById('m4_XL').oninput = (e) => { userAction(); state.m4.XL = parseFloat(e.target.value) || 0; };
+        document.getElementById('m4_Z0').oninput = (e) => { userAction(); state.m4.Z0 = Math.max(5, parseFloat(e.target.value) || 50); };
+        document.getElementById('m4_lossy').onchange = (e) => { userAction(); state.m4.lossy = e.target.checked; buildControlsPanel(); };
+        if (state.m4.lossy) {
+          bindSlider('m4_alphaL', (v) => { state.m4.alphaL = v; });
+          bindSlider('m4_lineLen', (v) => { state.m4.lineLen = v; });
+        } else {
+          bindSlider('m4_bp', (v) => { state.m4.bp = v; });
+          bindSlider('m4_xs', (v) => { state.m4.xs = v; });
+        }
+      }
+    }
+
+    function userAction() {
+      state.userDriven = true;
+      tween = null; // a direct manipulation always interrupts a running demo animation
+    }
+
+    function bindSlider(id, cb) {
+      const el = document.getElementById(id);
+      const valEl = document.getElementById(id + '_val');
+      if (!el) return;
+      el.oninput = (e) => {
+        userAction();
+        const v = parseFloat(e.target.value);
+        cb(v);
+        setFill(el);
+        if (valEl) valEl.textContent = v.toFixed(parseFloat(el.step) < 0.01 ? 3 : 2);
+      };
+    }
+
+    // Keep the sliders in sync with the state (during guided-demo animation).
+    function syncSliders() {
+      const key = 'm' + state.mission;
+      document.querySelectorAll('#controlsPanel input[type="range"]').forEach((el) => {
+        const field = el.id.split('_')[1];
+        const v = state[key][field];
+        if (typeof v !== 'number') return;
+        el.value = v;
+        setFill(el);
+        const valEl = document.getElementById(el.id + '_val');
+        if (valEl) valEl.textContent = v.toFixed(parseFloat(el.step) < 0.01 ? 3 : 2);
+      });
+    }
+
+    // =========================================================================
+    // 6B. GUIDED-DEMO MOTION: parameters slide to their new values so the point is seen
+    //     moving along the chart (explanation), instead of jumping.
+    // =========================================================================
+    let tween = null;
+    const TWEEN_MS = 700;
+    const easeInOutCubic = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+
+    function startTween(mission, targets) {
+      const key = 'm' + mission;
+      const from = {};
+      const to = {};
+      for (const k in targets) {
+        if (typeof state[key][k] === 'number' && state[key][k] !== targets[k]) {
+          from[k] = state[key][k];
+          to[k] = targets[k];
+        }
+      }
+      if (reduceMotion.matches || Object.keys(to).length === 0) {
+        Object.assign(state[key], targets);
+        tween = null;
+        syncSliders();
+        return;
+      }
+      tween = { key, from, to, start: performance.now() };
+    }
+
+    function stepTween(now) {
+      if (!tween) return;
+      const t = Math.min(1, (now - tween.start) / TWEEN_MS);
+      const e = easeInOutCubic(t);
+      for (const k in tween.to) {
+        state[tween.key][k] = tween.from[k] + (tween.to[k] - tween.from[k]) * e;
+      }
+      syncSliders();
+      if (t >= 1) tween = null;
+    }
+
+    // =========================================================================
+    // 7. INTERACTIONS, GUIDED MODE & DRAG ON SMITH CHART
+    // =========================================================================
+    function setChartMode(isY) {
+      state.admittanceMode = isY;
+      state.zyAnimTarget = isY ? 1 : 0;
+      if (reduceMotion.matches) state.zyAnimProgress = state.zyAnimTarget;
+      const badge = document.getElementById('chartModeBadge');
+      badge.textContent = isY ? 'Y' : 'Z';
+      document.querySelector('#legendUnit .m').innerHTML = tex(isY ? 'g=1' : 'r=1');
+    }
+
+    // Text with `formula` marks: escape it, then show each formula as an isolated LTR run
+    const escHTML = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    // TeX → typeset HTML (KaTeX). Falls back to the raw source in mono if KaTeX failed to load.
+    function tex(src, display = false) {
+      if (window.katex) return katex.renderToString(src, { displayMode: display, throwOnError: false });
+      return '<span class="mono">' + escHTML(src) + '</span>';
+    }
+    // Text with `TeX` marks: plain parts escaped, formula parts typeset
+    function rich(el, text) {
+      el.innerHTML = text.split('`').map((part, i) => (i % 2 ? tex(part) : escHTML(part))).join('');
+    }
+
+    function selectMission(num) {
+      state.mission = num;
+      state.guidedActive = false;
+      state.userDriven = false;
+      tween = null;
+      document.getElementById('guidedBox').classList.add('hidden');
+      document.querySelectorAll('.tab-btn[data-mission]').forEach((b) => {
+        const on = parseInt(b.dataset.mission) === num;
+        b.classList.toggle('active', on);
+        b.setAttribute('aria-selected', on);
+      });
+      document.getElementById('missionTitle').textContent = missionMeta[num].title;
+      rich(document.getElementById('missionProblem'), missionMeta[num].problem);
+      rich(document.getElementById('missionTask'), missionMeta[num].task);
+      // Stub missions (2 & 3) default to Y, the others to Z
+      setChartMode(num === 2 || num === 3);
+      buildControlsPanel();
+      replay(document.getElementById('missionCard'));
+      replay(document.getElementById('controlsPanel'));
+    }
+
+    function showGuidedStep(idx) {
+      const steps = missionMeta[state.mission].steps;
+      const box = document.getElementById('guidedBox');
+      const wasHidden = box.classList.contains('hidden');
+      state.guidedStep = Math.max(0, Math.min(steps.length - 1, idx));
+      state.userDriven = false;
+      const s = steps[state.guidedStep];
+
+      // Apply the step, then slide the numeric parameters from their old values to the new ones.
+      const key = 'm' + state.mission;
+      const before = { ...state[key] };
+      s.apply();
+      const after = { ...state[key] };
+      const loadChanged = before.RL !== after.RL || before.XL !== after.XL || before.Z0 !== after.Z0;
+      if (!loadChanged) {
+        const targets = {};
+        for (const k in after) if (typeof after[k] === 'number') targets[k] = after[k];
+        Object.assign(state[key], before);
+        ['stubType', 'preset', 'lossy'].forEach((k) => { if (k in after) state[key][k] = after[k]; });
+        buildControlsPanel();
+        startTween(state.mission, targets);
+      } else {
+        tween = null;
+        buildControlsPanel();
+      }
+
+      document.getElementById('freqSlider').value = state.freqRatio; setFill(document.getElementById('freqSlider'));
+      document.getElementById('freqRatioVal').textContent = state.freqRatio.toFixed(2);
+      box.classList.remove('hidden');
+      rich(document.getElementById('guidedStepLabel'), s.title);
+      rich(document.getElementById('guidedStepText'), s.text);
+      document.getElementById('guidedStepCount').textContent = `${state.guidedStep + 1}/${steps.length}`;
+      document.getElementById('guidedPrevBtn').disabled = state.guidedStep === 0;
+      document.getElementById('guidedNextBtn').textContent =
+        state.guidedStep === steps.length - 1 ? 'סיום ✓' : 'הבא ←';
+      replay(wasHidden ? box : document.getElementById('guidedStepText'));
+    }
+
+    // Smith Chart Dragging (Mission 4), Pointer Events = mouse + touch + pen
+    const smithCanvas = document.getElementById('smithCanvas');
+    function handleSmithPointer(clientX, clientY) {
+      if (state.mission !== 4) return;
+      const rect = smithCanvas.getBoundingClientRect();
+      const dx = (clientX - rect.left - smithGeo.cx) / smithGeo.R;
+      const dy = -(clientY - rect.top - smithGeo.cy) / smithGeo.R;
+      let g = C.c(dx, dy);
+      const mag = C.abs(g);
+      if (mag > 0.96) g = C.scale(g, 0.96 / mag);
+      // Undo the display rotation (Y view shows −Γ)
+      if (state.admittanceMode) g = C.scale(g, -1);
+      const Z = gammaToZ(g, state.m4.Z0);
+      state.m4.RL = Math.max(0, Math.min(500, Z.re));
+      state.m4.XL = Math.max(-500, Math.min(500, Z.im));
+      const rlEl = document.getElementById('m4_RL');
+      const xlEl = document.getElementById('m4_XL');
+      if (rlEl) rlEl.value = state.m4.RL.toFixed(1);
+      if (xlEl) xlEl.value = state.m4.XL.toFixed(1);
+    }
+
+    smithCanvas.addEventListener('pointerdown', (e) => {
+      if (state.mission !== 4 || state.isDraggingLoad) return; // ignore a second finger
+      userAction();
+      state.isDraggingLoad = true;
+      smithCanvas.setPointerCapture(e.pointerId);
+      handleSmithPointer(e.clientX, e.clientY);
+    });
+    smithCanvas.addEventListener('pointermove', (e) => {
+      if (state.isDraggingLoad) handleSmithPointer(e.clientX, e.clientY);
+    });
+    const endDrag = () => { state.isDraggingLoad = false; };
+    smithCanvas.addEventListener('pointerup', endDrag);
+    smithCanvas.addEventListener('pointercancel', endDrag);
+
+    // Event Listeners
+    document.querySelectorAll('.tab-btn[data-mission]').forEach((btn) => {
+      btn.addEventListener('click', () => selectMission(parseInt(btn.dataset.mission)));
+    });
+
+    document.getElementById('toggleZYBtn').addEventListener('click', () => {
+      setChartMode(!state.admittanceMode);
+    });
+
+    document.getElementById('audioToggleBtn').addEventListener('click', () => {
+      state.audioEnabled = !state.audioEnabled;
+      audioEngine.setEnabled(state.audioEnabled);
+      const btn = document.getElementById('audioToggleBtn');
+      btn.setAttribute('aria-pressed', state.audioEnabled);
+      renderAudioButton();
+    });
+
+    const ICON_SPK_ON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>';
+    const ICON_SPK_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="m22 9-6 6M16 9l6 6"/></svg>';
+    // The label names the current state; aria-pressed carries it for screen readers.
+    function renderAudioButton() {
+      document.getElementById('audioIcon').innerHTML = state.audioEnabled ? ICON_SPK_ON : ICON_SPK_OFF;
+      document.getElementById('audioLabel').textContent = state.audioEnabled ? 'צליל פועל' : 'צליל כבוי';
+    }
+    renderAudioButton();
+
+    // Modals: fade + scale, Escape closes, focus moves in and comes back
+    let lastFocus = null;
+    function openModal(el, focusId) {
+      lastFocus = document.activeElement;
+      el.inert = false;
+      el.classList.remove('is-closed');
+      const f = document.getElementById(focusId);
+      if (f) f.focus({ preventScroll: true });
+    }
+    function closeModal(el) {
+      el.classList.add('is-closed');
+      el.inert = true;
+      if (lastFocus && document.contains(lastFocus)) lastFocus.focus({ preventScroll: true });
+    }
+
+    const briefingModal = document.getElementById('briefingModal');
+    const completionModal = document.getElementById('completionModal');
+    completionModal.inert = true;
+    const closeBriefing = () => closeModal(briefingModal);
+
+    document.getElementById('openBriefingBtn').addEventListener('click', () => openModal(briefingModal, 'startSilentBtn'));
+    document.getElementById('closeBriefingTopBtn').addEventListener('click', closeBriefing);
+    document.getElementById('startSilentBtn').addEventListener('click', closeBriefing);
+    document.getElementById('startWithAudioBtn').addEventListener('click', () => {
+      if (!state.audioEnabled) document.getElementById('audioToggleBtn').click();
+      closeBriefing();
+    });
+    briefingModal.addEventListener('click', (e) => {
+      if (e.target === briefingModal) closeBriefing();
+    });
+
+    const closeCompletion = () => closeModal(completionModal);
+    document.getElementById('closeCompletionBtn').addEventListener('click', closeCompletion);
+    completionModal.addEventListener('click', (e) => {
+      if (e.target === completionModal) closeCompletion();
+    });
+    // Guide: fundamentals + one chapter per mission
+    // Static math in the markup is TeX: .m inline, .eq display.
+    function renderMath() {
+      if (!window.katex) return;
+      document.querySelectorAll('.m, .eq').forEach((el) => {
+        if (el.dataset.tex) return;
+        el.dataset.tex = el.textContent;
+        katex.render(el.textContent, el, { displayMode: el.classList.contains('eq'), throwOnError: false });
+      });
+    }
+    const guideModal = document.getElementById('guideModal');
+    guideModal.inert = true;
+    const closeGuide = () => closeModal(guideModal);
+    function showGuideTab(n) {
+      document.querySelectorAll('.guide-tab').forEach((b) => {
+        const on = parseInt(b.dataset.guide) === n;
+        b.classList.toggle('active', on);
+        b.setAttribute('aria-selected', on);
+        b.tabIndex = on ? 0 : -1;
+      });
+      document.querySelectorAll('#guideBody > .guide-panel').forEach((p, i) => { p.hidden = i !== n; });
+      document.getElementById('guideBody').scrollTop = 0;
+    }
+    function openGuide(n) {
+      showGuideTab(n);
+      openModal(guideModal, 'closeGuideBtn');
+    }
+    document.querySelectorAll('.guide-tab').forEach((b) => {
+      b.addEventListener('click', () => showGuideTab(parseInt(b.dataset.guide)));
+    });
+    document.getElementById('openGuideBtn').addEventListener('click', () => openGuide(0));
+    document.getElementById('missionTheoryBtn').addEventListener('click', () => openGuide(state.mission));
+    document.getElementById('closeGuideBtn').addEventListener('click', closeGuide);
+    guideModal.addEventListener('click', (e) => { if (e.target === guideModal) closeGuide(); });
+    document.querySelectorAll('[data-goto-mission]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const n = parseInt(b.dataset.gotoMission);
+        lastFocus = null;
+        closeGuide();
+        if (state.mission !== n) document.querySelector(`.tab-btn[data-mission="${n}"]`).click();
+        document.querySelector(`.tab-btn[data-mission="${n}"]`).focus({ preventScroll: true });
+      });
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      if (!guideModal.classList.contains('is-closed')) closeGuide();
+      else if (!briefingModal.classList.contains('is-closed')) closeBriefing();
+      else if (!completionModal.classList.contains('is-closed')) closeCompletion();
+    });
+
+    function markMissionCompleted(missionNum) {
+      if (state.completedMissions.has(missionNum)) return;
+      state.completedMissions.add(missionNum);
+      const checkEl = document.getElementById('check-m' + missionNum);
+      if (checkEl) { checkEl.classList.remove('hidden'); replay(checkEl, 'check-pop'); }
+      const count = state.completedMissions.size;
+      const progBadge = document.getElementById('missionProgressBadge');
+      if (progBadge) {
+        progBadge.textContent = `${count}/4`;
+        if (count === 4) {
+          progBadge.className = 'mono text-[11px] text-[#30d158]';
+        }
+      }
+      if (count === 4 && !state.completionModalShown) {
+        state.completionModalShown = true;
+        setTimeout(() => {
+          openModal(completionModal, 'closeCompletionBtn');
+          replay(document.getElementById('trophy'), 'pulse-emerald');
+        }, 450);
+      }
+    }
+
+    document.getElementById('freqSlider').addEventListener('input', (e) => {
+      state.freqRatio = parseFloat(e.target.value);
+      setFill(e.target);
+      document.getElementById('freqRatioVal').textContent = state.freqRatio.toFixed(2);
+    });
+    document.getElementById('resetFreqBtn').addEventListener('click', () => {
+      state.freqRatio = 1.0;
+      document.getElementById('freqSlider').value = 1.0; setFill(document.getElementById('freqSlider'));
+      document.getElementById('freqRatioVal').textContent = '1.00';
+    });
+
+    document.getElementById('guidedBtn').addEventListener('click', () => {
+      state.guidedActive = true;
+      showGuidedStep(0);
+    });
+    document.getElementById('guidedCloseBtn').addEventListener('click', () => {
+      state.guidedActive = false;
+      document.getElementById('guidedBox').classList.add('hidden');
+    });
+    document.getElementById('guidedPrevBtn').addEventListener('click', () => showGuidedStep(state.guidedStep - 1));
+    document.getElementById('guidedNextBtn').addEventListener('click', () => {
+      const steps = missionMeta[state.mission].steps;
+      if (state.guidedStep >= steps.length - 1) {
+        state.guidedActive = false;
+        document.getElementById('guidedBox').classList.add('hidden');
+      } else {
+        showGuidedStep(state.guidedStep + 1);
+      }
+    });
+
+    document.getElementById('resetMissionBtn').addEventListener('click', () => {
+      state.freqRatio = 1.0;
+      state.userDriven = false;
+      tween = null;
+      document.getElementById('freqSlider').value = 1.0; setFill(document.getElementById('freqSlider'));
+      document.getElementById('freqRatioVal').textContent = '1.00';
+      if (state.mission === 1) state.m1 = { Z01: 75, Z03: 25, RL: 50, XL: 25, l3: 0, Z02: 50 };
+      if (state.mission === 2) state.m2 = { Z0: 50, RL: 60, XL: -80, stubType: 'short', d: 0, l: 0.25 };
+      if (state.mission === 3) { setM3Preset('solvable'); state.m3.d = 0.125; state.m3.l1 = 0.25; state.m3.l2 = 0.25; }
+      if (state.mission === 4) state.m4 = { Z0: 50, RL: 25, XL: 40, xs: 0, bp: 0, lossy: false, alphaL: 0.3, lineLen: 0.35 };
+      buildControlsPanel();
+    });
+
+    // =========================================================================
+    // 8. MAIN ANIMATION & RENDER LOOP
+    // =========================================================================
+    let wasMatched = false;
+    let lastStatusKey = '';
+    let wasForbidden = false;
+
+    function updateReadouts(res) {
+      document.getElementById('readGammaMag').textContent = res.gMag.toFixed(3);
+      document.getElementById('readGammaAng').textContent = res.gAng.toFixed(1) + '°';
+      document.getElementById('readVswr').textContent = res.vswr > 99 ? '∞' : res.vswr.toFixed(2);
+      document.getElementById('readEff').textContent = res.eff.toFixed(1) + '%';
+      document.getElementById('readZin').textContent = C.fmt(res.Zin, 1);
+      document.getElementById('readZinNorm').textContent = C.fmt(res.zinNorm, 2);
+
+      // A real match: low reflection without line loss doing the work, and the load wasn't
+      // simply moved to the center in Mission 4.
+      const matched = res.gMag < 0.05 && !res.lossy;
+      const lossHides = res.gMag < 0.05 && res.lossy;
+      const statusKey = matched ? 'ok' : lossHides ? 'loss' : 'goal';
+      if (statusKey !== lastStatusKey) {
+        const badge = document.getElementById('matchBadge');
+        badge.classList.toggle('ok', matched);
+        badge.classList.toggle('warn', lossHides);
+        document.getElementById('matchText').innerHTML =
+          matched ? 'מתואם' :
+          lossHides ? tex('\\Gamma') + ' נמוך בגלל הפסדים, לא תיאום' :
+          'יעד: ' + tex('|\\Gamma_{\\mathrm{in}}| < 0.05');
+        if (matched) {
+          replay(badge, 'pulse-emerald');
+          scene.rings.push({ born: scene.t, strength: 1, burst: true }); // the antenna lights up once
+        }
+        lastStatusKey = statusKey;
+      }
+      document.getElementById('readGammaMag').style.color = matched ? 'var(--ok)' : '';
+      wasMatched = matched;
+
+      const loadWasMismatched = state.mission !== 4 || C.abs(res.gammaLoad) > 0.2;
+      if (matched && state.userDriven && !tween && loadWasMismatched && Math.abs(state.freqRatio - 1) < 0.005) {
+        markMissionCompleted(state.mission);
+      }
+
+      // Forbidden Region Alert (Mission 3)
+      const fAlert = document.getElementById('forbiddenAlert');
+      const forbidden = state.mission === 3 && res.forbiddenInfo && res.forbiddenInfo.isForbidden;
+      if (forbidden) {
+        fAlert.classList.remove('hidden');
+        if (!wasForbidden) replay(fAlert);
+        const f = res.forbiddenInfo;
+        document.getElementById('forbiddenAlertText').innerHTML =
+          `ב-${tex(`d = ${f.d.toFixed(3)}\\lambda`)} מותר עד ${tex(`g = ${f.gMax.toFixed(2)}`)}, אבל לעומס ${tex(`g = ${f.gLoad.toFixed(2)}`)}. הקטינו את ${tex('d')}.`;
+      } else {
+        fAlert.classList.add('hidden');
+      }
+      wasForbidden = forbidden;
+
+      document.getElementById('bwLegend').classList.toggle('hidden',
+        !(state.mission === 3 && state.m3.preset === 'solvable' && Math.abs(state.m3.d - 0.125) < 0.005));
+    }
+
+    let lastFrame = 0;
+    let smithSig = '', bwSig = '';
+    function animate(now) {
+      now = now || performance.now();
+      const dt = lastFrame ? Math.min(0.05, (now - lastFrame) / 1000) : 1 / 60;
+      lastFrame = now;
+      stepTween(now);
+      if (!reduceMotion.matches) state.wavePhase += dt * 3.9;
+      // Z <-> Y: 180° rotation of every point
+      state.zyAnimProgress += (state.zyAnimTarget - state.zyAnimProgress) * 0.14;
+      if (Math.abs(state.zyAnimTarget - state.zyAnimProgress) < 0.002) {
+        state.zyAnimProgress = state.zyAnimTarget;
+      }
+
+      const res = evaluateCircuit(state.freqRatio);
+      updateReadouts(res);
+      audioEngine.update(res.gMag, res.gAng, state.freqRatio);
+
+      stepScene(res, reduceMotion.matches ? 0 : dt);
+
+      // The chart and the bandwidth plot only change with the circuit; redraw them only then.
+      // (The bandwidth plot evaluates the circuit 100+ times per draw.)
+      const mState = JSON.stringify(state['m' + state.mission]);
+      const smithCanvasEl = document.getElementById('smithCanvas');
+      const bwCanvasEl = document.getElementById('bwCanvas');
+      const sz = (c) => { const v = canvasSize.get(c); return v ? v.w + 'x' + v.h : ''; };
+      const sSig = [state.mission, mState, state.freqRatio, state.zyAnimProgress, scene.probeU, scene.probeVisible.toFixed(3), sz(smithCanvasEl)].join('|');
+      if (sSig !== smithSig) { renderSmithChart(res); smithSig = sSig; }
+      const bSig = [state.mission, mState, state.freqRatio, sz(bwCanvasEl)].join('|');
+      if (bSig !== bwSig) { renderBandwidthGraph(res); bwSig = bSig; }
+
+      renderLineScene(res);
+      renderAudioVis(res);
+
+      requestAnimationFrame(animate);
+    }
+
+    // ---------- Probe on the real line: drag (or hover / arrow keys) to move it ----------
+    (function () {
+      const lc = document.getElementById('lineCanvas');
+      const hint = document.getElementById('probeHint');
+      lc.tabIndex = 0;
+      lc.setAttribute('aria-label', lc.getAttribute('aria-label') + '. חצים ימינה ושמאלה מזיזים את הגשש לאורך הקו.');
+      const used = () => {
+        if (!scene.probeUsed) { scene.probeUsed = true; hint.style.opacity = '0'; }
+      };
+      const setFromX = (clientX) => {
+        const r = lc.getBoundingClientRect();
+        const g = lineGeo(r.width, r.height);
+        scene.probeU = Math.min(1, Math.max(0, (clientX - r.left - g.xNet) / (g.xSrc - g.xNet)));
+        scene.probeTarget = 1;
+        used();
+      };
+      lc.addEventListener('pointerdown', (e) => {
+        if (scene.probeDragging) return; // one pointer at a time
+        scene.probeDragging = true;
+        lc.setPointerCapture(e.pointerId);
+        setFromX(e.clientX);
+      });
+      lc.addEventListener('pointermove', (e) => {
+        if (scene.probeDragging || e.pointerType === 'mouse') setFromX(e.clientX);
+      });
+      const end = (e) => {
+        scene.probeDragging = false;
+        if (lc.hasPointerCapture(e.pointerId)) lc.releasePointerCapture(e.pointerId);
+      };
+      lc.addEventListener('pointerup', end);
+      lc.addEventListener('pointercancel', end);
+      lc.addEventListener('pointerleave', (e) => {
+        if (e.pointerType === 'mouse' && !scene.probeDragging) scene.probeTarget = 0;
+      });
+      lc.addEventListener('keydown', (e) => {
+        if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+        e.preventDefault();
+        // Spatial: left on screen is toward the network, right is toward the transmitter
+        scene.probeU = Math.min(1, Math.max(0, scene.probeU + (e.key === 'ArrowRight' ? 0.01 : -0.01)));
+        scene.probeTarget = 1;
+        used();
+      });
+      lc.addEventListener('focus', () => { scene.probeTarget = 1; });
+      lc.addEventListener('blur', () => { if (!scene.probeDragging) scene.probeTarget = 0; });
+    })();
+
+    window.onload = function () {
+      renderMath();
+      selectMission(1);
+      document.getElementById('startSilentBtn').focus({ preventScroll: true });
+      requestAnimationFrame(animate);
+    };
+  </script>
+</body>
+</html>
