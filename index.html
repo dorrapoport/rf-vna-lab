@@ -7,10 +7,10 @@
   <title>RF VNA Lab — מעבדת סמית' ותיאום עכבות</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
-    // One neutral graphite scale for all chrome. Color is reserved for data traces and status.
+    // Apple-style neutral label scale for all chrome. Color is reserved for data traces and status.
     tailwind.config = { theme: { extend: { colors: { slate: {
-      50: '#fafafa', 100: '#f4f4f5', 200: '#e4e4e7', 300: '#d4d4d8', 400: '#a1a1aa',
-      500: '#8e8e96', 600: '#52525b', 700: '#3a3b40', 800: '#26272b', 900: '#1c1d21', 950: '#0b0c0e'
+      50: '#fafafa', 100: '#f5f5f7', 200: '#e5e5ea', 300: '#d1d1d6', 400: '#aeaeb2',
+      500: '#8e8e93', 600: '#636366', 700: '#48484a', 800: '#2c2c2e', 900: '#1c1c1e', 950: '#000000'
     } } } } };
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -23,36 +23,45 @@
        Chrome is neutral graphite, like an instrument bezel. Color appears only where it means something:
        traces on the screens (each matches the slider that draws it) and status (green = target/match, red = forbidden). */
     :root {
-      --bg: #0b0c0e;        /* page */
-      --surface: #141518;   /* panels            label-2 on it: 7.1:1 */
-      --surface-2: #1c1d21; /* raised controls   label-2 on it: 6.6:1 */
-      --screen: #08090a;    /* instrument screens */
-      --hairline: rgba(255, 255, 255, 0.07);
+      color-scheme: dark;
+      --bg: #000;
+      --surface: #1c1c1e;
+      --surface-2: rgba(120, 120, 128, 0.24);
+      --screen: rgba(0, 0, 0, 0.5);
+      --fill: rgba(120, 120, 128, 0.24);
+      --fill-2: rgba(120, 120, 128, 0.38);
+      --hairline: rgba(255, 255, 255, 0.08);
       --hairline-strong: rgba(255, 255, 255, 0.14);
-      --label: #f4f4f5;     /* 16.6:1 on surface */
-      --label-2: #a1a1aa;   /* 7.1:1 */
-      --label-3: #8e8e96;   /* 5.6:1, smallest captions */
-      --tint: #0a84ff;      /* focus ring and native controls only */
-      --ok: #30d158;        /* target / matched, 9.0:1 */
-      --bad: #ff6961;       /* forbidden, 6.5:1 */
-      --t-load: #ff6ac1;    /* Z_L and everything reflected from it, 7.0:1 */
-      --t1: #ffb340;        /* trace 1: movement along a line (d, l₃, shunt) */
-      --t2: #5ac8fa;        /* trace 2: stub / transformer / series */
-      --t3: #bf8cff;        /* trace 3: first stub in mission 3 */
+      --glass: linear-gradient(180deg, rgba(62, 62, 72, 0.5), rgba(24, 24, 28, 0.58));
+      --glass-edge: rgba(255, 255, 255, 0.12);
+      --paper: linear-gradient(180deg, #fff, #e4e5ec);
+      --label: #f5f5f7;
+      --label-2: rgba(235, 235, 245, 0.7);
+      --label-3: rgba(235, 235, 245, 0.46);
+      --tint: #0a84ff;
+      --ok: #30d158;
+      --bad: #ff6961;
+      --t-load: #ff6ac1;
+      --t1: #ffb340;
+      --t2: #5ac8fa;
+      --t3: #bf8cff;
+      --f-ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Hebrew", "Heebo", "Segoe UI", system-ui, sans-serif;
+      --f-num: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
       --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
       --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+      --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
     }
     * { box-sizing: border-box; }
     body {
       margin: 0;
       background: var(--bg);
       color: var(--label);
-      font-family: 'Heebo', system-ui, sans-serif;
+      font-family: var(--f-ui);
       -webkit-font-smoothing: antialiased;
       overflow-x: clip;
     }
     .mono {
-      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      font-family: var(--f-num);
       font-variant-numeric: tabular-nums;
       direction: ltr;
       unicode-bidi: isolate;
@@ -61,31 +70,37 @@
     .mono sub, sub.s { font-size: 0.72em; vertical-align: -0.28em; line-height: 0; }
     .num { font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
 
-    .vna-panel {
-      background: var(--surface);
-      border: 1px solid var(--hairline);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
+    .glass, .vna-panel {
+      background: var(--glass);
+      -webkit-backdrop-filter: blur(28px) saturate(1.7);
+      backdrop-filter: blur(28px) saturate(1.7);
+      border: 1px solid var(--glass-edge);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), inset 0 -1px 0 rgba(0, 0, 0, 0.28), 0 1px 2px rgba(0, 0, 0, 0.45), 0 22px 54px -12px rgba(0, 0, 0, 0.7);
     }
+    .vna-panel { border-radius: 24px !important; }
     .vna-screen {
       background: var(--screen);
       border: 1px solid var(--hairline);
+      border-radius: 16px;
     }
-    .eyebrow { font-size: 11px; font-weight: 500; color: var(--label-3); letter-spacing: 0.02em; }
+    .eyebrow { font-size: 12px; font-weight: 600; color: var(--label-2); letter-spacing: 0.01em; }
 
     /* ---------- Buttons: one primary style, one secondary ---------- */
     .btn {
       display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-      border-radius: 10px; font-weight: 600; cursor: pointer; white-space: nowrap;
+      border-radius: 999px; font-weight: 600; cursor: pointer; white-space: nowrap; border: 0;
       transition: transform 160ms var(--ease-out), background-color 150ms ease, border-color 150ms ease, color 150ms ease;
     }
-    .btn-primary { background: #f4f4f5; color: #0b0c0e; }
-    .btn-secondary { background: var(--surface-2); color: var(--label); border: 1px solid var(--hairline-strong); }
+    .btn-primary { background: var(--paper); color: #000; box-shadow: 0 6px 20px -6px rgba(255, 255, 255, 0.35); }
+    .btn-secondary { background: var(--fill); color: var(--label); }
+    .btn-ghost { background: transparent; color: var(--label-2); }
     @media (hover: hover) and (pointer: fine) {
-      .btn-primary:hover { background: #ffffff; }
-      .btn-secondary:hover { background: #26272b; }
+      .btn-primary:hover { background: #fff; }
+      .btn-secondary:hover { background: var(--fill-2); }
+      .btn-ghost:hover { background: var(--fill); color: var(--label); }
     }
     .btn svg { width: 16px; height: 16px; flex-shrink: 0; }
-    .seg-on { background: #f4f4f5 !important; color: #0b0c0e !important; border-color: transparent !important; }
+    .seg-on { background: var(--paper) !important; color: #000 !important; border-color: transparent !important; }
 
     .tab-btn {
       background: rgba(255, 255, 255, 0.025);
@@ -96,7 +111,7 @@
       .tab-btn:not(.active):hover { background: rgba(255, 255, 255, 0.05); color: var(--label); }
     }
     .tab-btn.active {
-      background: var(--surface-2);
+      background: var(--fill-2);
       border-color: var(--hairline-strong);
       color: var(--label);
     }
@@ -104,7 +119,7 @@
       display: inline-flex; width: 20px; height: 20px; border-radius: 6px; align-items: center; justify-content: center;
       font-size: 11px; background: rgba(255, 255, 255, 0.06); color: var(--label-2);
     }
-    .tab-btn.active .tab-num { background: #f4f4f5; color: #0b0c0e; }
+    .tab-btn.active .tab-num { background: #f5f5f7; color: #000; }
 
     button:active:not(:disabled) { transform: scale(0.97); }
     button { transition: transform 160ms var(--ease-out), background-color 150ms ease, border-color 150ms ease, color 150ms ease; }
@@ -119,7 +134,7 @@
       --c: #f4f4f5; --p: 50%;
       -webkit-appearance: none; appearance: none;
       width: 100%; height: 4px; border-radius: 999px; outline: none; direction: ltr;
-      background: linear-gradient(to right, var(--c) 0 var(--p), #2e2f34 var(--p) 100%);
+      background: linear-gradient(to right, var(--c) 0 var(--p), rgba(120, 120, 128, 0.32) var(--p) 100%);
     }
     input[type="range"].t1 { --c: var(--t1); }
     input[type="range"].t2 { --c: var(--t2); }
@@ -166,18 +181,24 @@
     .modal-backdrop.is-closed { opacity: 0; pointer-events: none; transition-duration: 160ms; }
     .modal-backdrop.is-closed > .modal-card { opacity: 0; transform: scale(0.96); transition-duration: 160ms; }
     .modal-card {
-      background: #17181b;
-      border: 1px solid var(--hairline-strong);
-      box-shadow: 0 30px 80px -20px rgba(0, 0, 0, 0.8);
+      background: linear-gradient(180deg, rgba(52, 52, 62, 0.72), rgba(18, 18, 22, 0.8));
+      -webkit-backdrop-filter: blur(40px) saturate(1.8);
+      backdrop-filter: blur(40px) saturate(1.8);
+      border: 1px solid var(--glass-edge);
+      border-radius: 28px !important;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 40px 100px -20px rgba(0, 0, 0, 0.85);
     }
-    .appear { animation: appear 200ms var(--ease-out); }
-    @keyframes appear { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+    .appear { animation: appear 460ms var(--ease-out) both; }
+    @keyframes appear { from { opacity: 0; transform: translateY(12px) scale(0.985); filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
     .check-pop { animation: checkPop 360ms var(--ease-out); }
     @keyframes checkPop { from { opacity: 0; transform: scale(0.6); } to { opacity: 1; transform: scale(1); } }
     @media (prefers-reduced-motion: reduce) {
       button:active:not(:disabled) { transform: none; }
       .modal-backdrop > .modal-card, .modal-backdrop.is-closed > .modal-card { transform: none; }
       .appear, .check-pop { animation: fadeOnly 150ms ease; }
+      .rise, .words-in .wi { animation: fadeOnly 200ms ease both !important; }
+      .amb { animation: none !important; }
+      .seg-thumb { transition: none !important; }
       .pulse-emerald { animation: none; }
       @keyframes fadeOnly { from { opacity: 0; } to { opacity: 1; } }
     }
@@ -187,6 +208,88 @@
     @media (prefers-contrast: more) {
       :root { --hairline: rgba(255, 255, 255, 0.22); --hairline-strong: rgba(255, 255, 255, 0.4); --label-2: #d4d4d8; --label-3: #c4c4ca; }
     }
+
+
+    /* ---------- Stage: ambient light, entrance, effects ---------- */
+    #ambient { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; --mis: 0.6; --okv: 0; }
+    .amb { position: absolute; border-radius: 50%; will-change: transform; }
+    .amb-cool { width: 80vmax; height: 80vmax; left: -25vmax; top: -40vmax; background: radial-gradient(circle, rgba(64, 84, 160, 0.34), transparent 62%); animation: drift1 28s ease-in-out infinite alternate; }
+    .amb-warm { width: 70vmax; height: 70vmax; right: -28vmax; bottom: -38vmax; background: radial-gradient(circle, rgba(255, 70, 110, 0.36), rgba(255, 140, 60, 0.08) 40%, transparent 64%); opacity: calc(0.15 + var(--mis) * 0.85); transition: opacity 900ms ease; animation: drift2 34s ease-in-out infinite alternate; }
+    .amb-ok { width: 70vmax; height: 70vmax; left: -10vmax; top: 10vh; background: radial-gradient(circle, rgba(48, 209, 88, 0.26), transparent 60%); opacity: var(--okv); transition: opacity 1200ms ease; animation: drift3 22s ease-in-out infinite alternate; }
+    @keyframes drift1 { to { transform: translate(8vmax, 6vmax) scale(1.08); } }
+    @keyframes drift2 { to { transform: translate(-6vmax, -8vmax) scale(1.12); } }
+    @keyframes drift3 { to { transform: translate(6vmax, -4vmax) scale(0.94); } }
+    #fxCanvas { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 60; pointer-events: none; }
+
+    .pre-enter { opacity: 0; }
+    .rise { animation: rise 760ms var(--ease-out) both; animation-delay: var(--d, 0ms); }
+    @keyframes rise { from { opacity: 0; transform: translateY(22px) scale(0.98); filter: blur(10px); } to { opacity: 1; transform: none; filter: none; } }
+    .w { display: inline-block; overflow: hidden; vertical-align: top; padding-bottom: 0.08em; }
+    .wi { display: inline-block; }
+    .words-in .wi { animation: word 820ms var(--ease-out) both; animation-delay: calc(var(--i) * 85ms + 120ms); }
+    @keyframes word { from { opacity: 0; transform: translateY(0.7em) rotate(3deg); filter: blur(8px); } to { opacity: 1; transform: none; filter: none; } }
+
+    /* ---------- Top bar ---------- */
+    .top-bar { background: linear-gradient(to bottom, rgba(0, 0, 0, 0.82), rgba(0, 0, 0, 0.55) 60%, transparent); }
+    .brand { font-size: 17px; font-weight: 500; letter-spacing: -0.02em; color: var(--label-2); }
+    .brand b { color: var(--label); font-weight: 700; }
+    .brand-mark { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; color: #000; background: var(--paper); box-shadow: 0 8px 24px -8px rgba(255, 255, 255, 0.4); }
+    .brand-mark svg { width: 22px; height: 22px; }
+    .tools { display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 999px; }
+    .audio-vis { width: 92px; height: 32px; border-radius: 999px; overflow: hidden; background: rgba(0, 0, 0, 0.45); margin-inline-start: 2px; }
+
+    /* ---------- Segmented controls with a sliding thumb ---------- */
+    .seg { position: relative; display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 999px; background: var(--fill); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.05); isolation: isolate; }
+    .seg-thumb { position: absolute; top: 4px; bottom: 4px; left: 0; width: 0; border-radius: 999px; background: var(--paper); box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45), inset 0 -1px 0 rgba(0, 0, 0, 0.08); z-index: -1; transition: transform 520ms var(--ease-drawer), width 520ms var(--ease-drawer); }
+    .seg > button { position: relative; flex: 1 1 0; min-height: 36px; padding: 0 14px; border: 0; border-radius: 999px; background: transparent !important; color: var(--label-2); font-weight: 600; font-size: 13px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; cursor: pointer; white-space: nowrap; transition: color 320ms ease, transform 160ms var(--ease-out); }
+    .seg > button:not(.active):hover { color: var(--label); }
+    .seg > button.active { color: #000; }
+    .seg > button small { font-size: 10.5px; font-weight: 500; opacity: 0.62; }
+    .seg-sm > button { min-height: 32px; padding: 0 8px; font-size: 12px; gap: 5px; min-width: 0; }
+    @media (max-width: 520px) { .seg-sm > button small { display: none; } .seg-sm > button { padding: 0 4px; } }
+    #stage > *, #stage > * > * { min-width: 0; }
+    .rail { overflow-x: auto; scrollbar-width: none; }
+    .rail::-webkit-scrollbar { display: none; }
+    .rail > button { flex: 0 0 auto; padding: 0 16px; min-height: 40px; }
+    .rail .tab-num { background: rgba(255, 255, 255, 0.1); color: var(--label-2); transition: background-color 320ms ease, color 320ms ease; }
+    .rail .tab-btn.active .tab-num { background: #000; color: #fff; }
+    .rail-check { color: var(--ok); font-weight: 700; }
+    .rail .tab-btn.active .rail-check { color: #1f9e48; }
+    .rail-count { font-size: 11px; color: var(--label-3); padding: 0 10px 0 6px; flex: none; }
+    .rail-count.done { color: var(--ok); }
+
+    /* ---------- Readout strip ---------- */
+    .readouts { display: grid; grid-template-columns: repeat(3, 1fr); border-radius: 20px; overflow: hidden; }
+    @media (min-width: 640px) { .readouts { grid-template-columns: repeat(6, 1fr); } }
+    .ro-tile { padding: 9px 10px 8px; text-align: center; border-inline-start: 1px solid var(--hairline); transition: background-color 500ms ease, box-shadow 500ms ease; }
+    .ro-tile:first-child { border-inline-start: 0; }
+    .ro-tile dt { font-size: 11px; color: var(--label-3); line-height: 1.3; }
+    .ro-tile dd { font-size: 16px; font-weight: 600; color: var(--label); letter-spacing: -0.01em; transition: color 400ms ease; }
+    .ro-tile dd.ro-sm { font-size: 13px; font-weight: 500; margin-top: 2px; color: #d1d1d6; }
+    .ro-lead dd { font-size: 18px; }
+    .ro-tile.lit { background: rgba(48, 209, 88, 0.14); box-shadow: inset 0 0 24px -6px rgba(48, 209, 88, 0.55); }
+    .mission-title { font-size: 22px; font-weight: 700; letter-spacing: -0.025em; color: var(--label); line-height: 1.2; }
+
+    /* ---------- Real-world card ---------- */
+    .pbar { display: flex; height: 10px; border-radius: 999px; overflow: hidden; background: var(--fill); }
+    .pbar > span { height: 100%; transition: width 420ms var(--ease-out); }
+    .pw-load { background: linear-gradient(90deg, #30d158, #5be37d); }
+    .pw-heat { background: linear-gradient(90deg, #ff9f0a, #ff6961); }
+    .pw-refl { background: var(--t-load); }
+    .pleg { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; font-size: 11.5px; color: var(--label-2); }
+    .pleg span { display: inline-flex; align-items: center; gap: 6px; }
+    .pleg i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+    .pleg b { color: var(--label); font-weight: 600; }
+    .real-table { display: flex; flex-direction: column; border-top: 1px solid var(--hairline); }
+    .rt-row { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--hairline); font-size: 13px; }
+    .rt-row:last-child { border-bottom: 0; padding-bottom: 0; }
+    .rt-row dt { color: var(--label-2); }
+    .rt-row dd { text-align: left; color: var(--label); font-weight: 600; }
+    .rt-row dd small { display: block; font-weight: 500; color: var(--label-3); font-size: 11px; margin-top: 1px; }
+
+    /* Tailwind leftovers in dynamic panels, mapped to the glass palette */
+    .bg-\[\#1c1d21\] { background: rgba(120, 120, 128, 0.16) !important; }
+    input[type="number"] { border-radius: 12px !important; }
 
     /* ---------- Guide: short theory chapters, same tokens as the instrument ---------- */
     .guide-panel { display: flex; flex-direction: column; gap: 20px; }
@@ -230,73 +333,48 @@
 </head>
 <body class="min-h-screen flex flex-col">
 
-  <!-- ==================== TOP BAR: BRAND, AUDIO, LIVE READOUTS ==================== -->
-  <header class="lg:sticky lg:top-0 z-30 border-b border-white/[0.07] bg-[#0b0c0e]/85 backdrop-blur-md px-4 sm:px-6 py-3">
-    <div class="max-w-[1640px] mx-auto flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3.5">
+  <!-- Ambient light behind everything: warm while the line reflects, green once it is matched -->
+  <div id="ambient" aria-hidden="true"><div class="amb amb-cool"></div><div class="amb amb-warm"></div><div class="amb amb-ok"></div></div>
+  <canvas id="fxCanvas" aria-hidden="true"></canvas>
 
-      <div class="flex flex-wrap items-center justify-between lg:justify-start gap-3">
-        <div class="flex items-center gap-2.5">
-          <div class="w-9 h-9 rounded-[10px] bg-[#1c1d21] border border-white/10 flex items-center justify-center shrink-0">
-            <svg class="w-5 h-5 text-slate-100" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
-              <circle cx="12" cy="12" r="9"/>
-              <path d="M3 12h18"/>
-              <circle cx="16.5" cy="12" r="4.5"/>
-              <circle cx="14" cy="12" r="7" opacity=".5"/>
-            </svg>
-          </div>
-          <div>
-            <h1 class="text-[15px] font-semibold tracking-tight text-white leading-tight">RF VNA Lab</h1>
-            <div class="text-xs text-slate-400">תיאום עכבות בדיאגרמת סמית'</div>
-          </div>
+  <!-- ==================== TOP BAR: BRAND · MISSION RAIL · TOOLS ==================== -->
+  <header id="topBar" class="top-bar pre-enter lg:sticky lg:top-0 z-30 px-3 sm:px-5 pt-3 pb-4">
+    <div class="max-w-[1640px] mx-auto flex flex-wrap lg:flex-nowrap items-center justify-between gap-3">
+
+      <div class="flex items-center gap-2.5 order-1 shrink-0">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><circle cx="16.5" cy="12" r="4.5"/><circle cx="14" cy="12" r="7" opacity=".5"/></svg>
         </div>
-
-        <div class="flex items-center gap-2">
-          <button id="audioToggleBtn" aria-pressed="false" class="btn btn-secondary px-3 min-h-[36px] text-[13px]">
-            <span id="audioIcon" aria-hidden="true"></span>
-            <span id="audioLabel">צליל</span>
-          </button>
-          <button id="openBriefingBtn" class="btn btn-secondary px-3 min-h-[36px] text-[13px]">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
-            <span>תדריך</span>
-          </button>
-          <button id="openGuideBtn" class="btn btn-secondary px-3 min-h-[36px] text-[13px]">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5z"/><path d="M20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5a1.5 1.5 0 0 0 1.5-1.5z"/></svg>
-            <span>מדריך</span>
-          </button>
-        </div>
-
-        <div class="vna-screen rounded-[10px] overflow-hidden h-9 w-32 sm:w-40 relative shrink-0" aria-hidden="true">
-          <canvas id="audioVisCanvas" class="w-full h-full block"></canvas>
+        <div class="leading-tight">
+          <h1 class="brand"><b>RF</b> VNA Lab</h1>
+          <div class="text-[12px] text-slate-400">תיאום עכבות בדיאגרמת סמית'</div>
         </div>
       </div>
 
-      <!-- Live readouts: |Γ_in| leads; the rest are supporting numbers -->
-      <dl class="grid grid-cols-3 sm:grid-cols-6 gap-px bg-white/[0.07] rounded-xl overflow-hidden border border-white/[0.07] text-center">
-        <div id="readGammaTile" class="bg-[#141518] px-3 py-1.5">
-          <dt class="text-[11px] text-slate-400"><span class="m">|\Gamma_{\mathrm{in}}|</span></dt>
-          <dd id="readGammaMag" class="mono text-[15px] font-semibold text-white">0.000</dd>
-        </div>
-        <div class="bg-[#141518] px-3 py-1.5">
-          <dt class="text-[11px] text-slate-400">VSWR</dt>
-          <dd id="readVswr" class="mono text-[15px] font-medium text-slate-200">1.00</dd>
-        </div>
-        <div class="bg-[#141518] px-3 py-1.5">
-          <dt class="text-[11px] text-slate-400" title="חלק ההספק שמגיע לעומס, כולל הפסדי קו">הספק לעומס</dt>
-          <dd id="readEff" class="mono text-[15px] font-medium text-slate-200">100.0%</dd>
-        </div>
-        <div class="bg-[#141518] px-3 py-1.5">
-          <dt class="text-[11px] text-slate-400"><span class="m">\angle\Gamma_{\mathrm{in}}</span></dt>
-          <dd id="readGammaAng" class="mono text-[15px] font-medium text-slate-200">0.0°</dd>
-        </div>
-        <div class="bg-[#141518] px-3 py-1.5">
-          <dt class="text-[11px] text-slate-400"><span class="m">Z_{\mathrm{in}}\;[\Omega]</span></dt>
-          <dd id="readZin" class="mono text-[13px] font-medium text-slate-200 mt-0.5">50.0+j0.0</dd>
-        </div>
-        <div class="bg-[#141518] px-3 py-1.5">
-          <dt class="text-[11px] text-slate-400"><span class="m">\bar z_{\mathrm{in}}</span></dt>
-          <dd id="readZinNorm" class="mono text-[13px] font-medium text-slate-200 mt-0.5">1.00+j0.00</dd>
-        </div>
-      </dl>
+      <nav id="missionRail" class="seg rail order-3 lg:order-2 w-full lg:w-auto" role="tablist" aria-label="משימות">
+        <span class="seg-thumb" aria-hidden="true"></span>
+        <button data-mission="1" role="tab" class="tab-btn active"><span class="tab-num mono">1</span><span>רבע גל</span><span id="check-m1" class="hidden rail-check" aria-label="הושלמה">✓</span></button>
+        <button data-mission="2" role="tab" class="tab-btn"><span class="tab-num mono">2</span><span>גדם יחיד</span><span id="check-m2" class="hidden rail-check" aria-label="הושלמה">✓</span></button>
+        <button data-mission="3" role="tab" class="tab-btn"><span class="tab-num mono">3</span><span>זוג גדמים</span><span id="check-m3" class="hidden rail-check" aria-label="הושלמה">✓</span></button>
+        <button data-mission="4" role="tab" class="tab-btn"><span class="tab-num mono">4</span><span>רשת L</span><span id="check-m4" class="hidden rail-check" aria-label="הושלמה">✓</span></button>
+        <span id="missionProgressBadge" class="rail-count mono" aria-live="polite">0/4</span>
+      </nav>
+
+      <div class="tools glass order-2 lg:order-3 shrink-0">
+        <button id="audioToggleBtn" aria-pressed="false" aria-label="צליל" class="btn btn-ghost px-3 min-h-[36px] text-[13px]">
+          <span id="audioIcon" aria-hidden="true"></span>
+          <span id="audioLabel" class="hidden sm:inline">צליל</span>
+        </button>
+        <button id="openBriefingBtn" aria-label="תדריך" class="btn btn-ghost px-3 min-h-[36px] text-[13px]">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
+          <span class="hidden sm:inline">תדריך</span>
+        </button>
+        <button id="openGuideBtn" aria-label="מדריך" class="btn btn-ghost px-3 min-h-[36px] text-[13px]">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5z"/><path d="M20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5a1.5 1.5 0 0 0 1.5-1.5z"/></svg>
+          <span class="hidden sm:inline">מדריך</span>
+        </button>
+        <div class="audio-vis hidden sm:block" aria-hidden="true"><canvas id="audioVisCanvas" class="w-full h-full block"></canvas></div>
+      </div>
     </div>
   </header>
 
@@ -648,39 +726,13 @@
   </div>
 
   <!-- ==================== MAIN ==================== -->
-  <main class="flex-1 max-w-[1640px] w-full mx-auto p-4 sm:p-6 lg:p-8 grid grid-cols-1 md:grid-cols-12 gap-5 lg:gap-6 items-start">
+  <main id="stage" class="pre-enter flex-1 max-w-[1640px] w-full mx-auto px-4 sm:px-6 lg:px-8 pb-8 pt-1 grid grid-cols-1 md:grid-cols-12 gap-5 lg:gap-6 items-start">
 
     <aside class="order-2 md:order-1 md:col-span-5 xl:col-span-4 flex flex-col gap-4">
 
-      <!-- Missions -->
-      <div class="vna-panel rounded-2xl p-4">
-        <div class="mb-3 flex items-center justify-between gap-2">
-          <span class="eyebrow">משימות</span>
-          <span id="missionProgressBadge" class="mono text-[11px] text-slate-400" aria-live="polite">0/4</span>
-        </div>
-        <div class="grid grid-cols-2 gap-2" role="tablist">
-          <button data-mission="1" role="tab" class="tab-btn active text-right px-3 py-2.5 min-h-[44px] rounded-xl border border-transparent cursor-pointer flex items-center gap-2 text-[13px] font-medium">
-            <span class="tab-num mono">1</span><span class="flex-1">רבע גל</span>
-            <span id="check-m1" class="hidden text-[#30d158]" aria-label="הושלמה">✓</span>
-          </button>
-          <button data-mission="2" role="tab" class="tab-btn text-right px-3 py-2.5 min-h-[44px] rounded-xl border border-transparent cursor-pointer flex items-center gap-2 text-[13px] font-medium">
-            <span class="tab-num mono">2</span><span class="flex-1">גדם יחיד</span>
-            <span id="check-m2" class="hidden text-[#30d158]" aria-label="הושלמה">✓</span>
-          </button>
-          <button data-mission="3" role="tab" class="tab-btn text-right px-3 py-2.5 min-h-[44px] rounded-xl border border-transparent cursor-pointer flex items-center gap-2 text-[13px] font-medium">
-            <span class="tab-num mono">3</span><span class="flex-1">זוג גדמים</span>
-            <span id="check-m3" class="hidden text-[#30d158]" aria-label="הושלמה">✓</span>
-          </button>
-          <button data-mission="4" role="tab" class="tab-btn text-right px-3 py-2.5 min-h-[44px] rounded-xl border border-transparent cursor-pointer flex items-center gap-2 text-[13px] font-medium">
-            <span class="tab-num mono">4</span><span class="flex-1">רשת L והפסדים</span>
-            <span id="check-m4" class="hidden text-[#30d158]" aria-label="הושלמה">✓</span>
-          </button>
-        </div>
-      </div>
-
       <!-- Mission brief + guided demo -->
       <div id="missionCard" class="vna-panel rounded-2xl p-5 flex flex-col gap-4">
-        <h2 id="missionTitle" class="text-[17px] font-semibold text-white tracking-tight"></h2>
+        <h2 id="missionTitle" class="mission-title"></h2>
 
         <div class="flex flex-col gap-3 text-sm">
           <div>
@@ -722,11 +774,77 @@
       </div>
 
       <!-- Controls (built per mission) -->
-      <div id="controlsPanel" class="vna-panel rounded-2xl p-5 flex flex-col gap-5 flex-1"></div>
+      <div id="controlsPanel" class="vna-panel rounded-2xl p-5 flex flex-col gap-5"></div>
+
+      <!-- Real world: the same solution as copper, parts and watts -->
+      <div id="realCard" class="vna-panel rounded-2xl p-5 flex flex-col gap-4">
+        <div class="flex items-center justify-between gap-2">
+          <span class="eyebrow">בעולם האמיתי</span>
+          <span id="realMedLabel" class="text-[11px] text-slate-500"></span>
+        </div>
+        <p id="realApp" class="text-sm text-slate-300 leading-relaxed"></p>
+        <div class="flex flex-col gap-2">
+          <div id="freqSeg" class="seg seg-sm" role="radiogroup" aria-label="תדר התכנון">
+            <span class="seg-thumb" aria-hidden="true"></span>
+            <button role="radio" dir="ltr" data-f="433e6">433 MHz<small>IoT</small></button>
+            <button role="radio" dir="ltr" data-f="915e6">915 MHz<small>LoRa</small></button>
+            <button role="radio" dir="ltr" data-f="2.4e9" class="active">2.4 GHz<small>Wi-Fi</small></button>
+            <button role="radio" dir="ltr" data-f="5.8e9">5.8 GHz<small>FPV</small></button>
+          </div>
+          <div id="medSeg" class="seg seg-sm" role="radiogroup" aria-label="תווך">
+            <span class="seg-thumb" aria-hidden="true"></span>
+            <button role="radio" data-med="pcb" class="active">PCB · FR-4</button>
+            <button role="radio" data-med="coax">קואקס RG-58</button>
+          </div>
+        </div>
+        <div>
+          <div class="flex items-baseline justify-between text-[12px] mb-2">
+            <span class="text-slate-300">משדר של <span class="mono">1 W</span></span>
+            <span id="pwHeadline" class="text-slate-400"></span>
+          </div>
+          <div class="pbar" role="img" aria-label="חלוקת ההספק">
+            <span id="pwLoad" class="pw-load"></span><span id="pwHeat" class="pw-heat"></span><span id="pwRefl" class="pw-refl"></span>
+          </div>
+          <div class="pleg">
+            <span><i class="pw-load"></i>לאנטנה <b id="pwLoadV" class="mono"></b></span>
+            <span><i class="pw-heat"></i>חום בקו <b id="pwHeatV" class="mono"></b></span>
+            <span><i class="pw-refl"></i>חוזר <b id="pwReflV" class="mono"></b></span>
+          </div>
+        </div>
+        <dl id="realTable" class="real-table"></dl>
+      </div>
     </aside>
 
     <!-- ==================== CHART + GRAPHS ==================== -->
-    <section class="order-1 md:order-2 md:col-span-7 xl:col-span-8 flex flex-col gap-4 md:sticky md:top-4 lg:top-[84px] md:self-start">
+    <section class="order-1 md:order-2 md:col-span-7 xl:col-span-8 flex flex-col gap-4 md:sticky md:top-4 lg:top-[80px] md:self-start">
+
+      <!-- Live readouts: |Γ_in| leads; the rest are supporting numbers -->
+      <dl id="readouts" class="readouts glass">
+        <div id="readGammaTile" class="ro-tile ro-lead">
+          <dt><span class="m">|\Gamma_{\mathrm{in}}|</span></dt>
+          <dd id="readGammaMag" class="mono">0.000</dd>
+        </div>
+        <div class="ro-tile">
+          <dt>VSWR</dt>
+          <dd id="readVswr" class="mono">1.00</dd>
+        </div>
+        <div class="ro-tile">
+          <dt title="חלק ההספק שמגיע לעומס, כולל הפסדי קו">הספק לעומס</dt>
+          <dd id="readEff" class="mono">100.0%</dd>
+        </div>
+        <div class="ro-tile">
+          <dt><span class="m">\angle\Gamma_{\mathrm{in}}</span></dt>
+          <dd id="readGammaAng" class="mono">0.0°</dd>
+        </div>
+        <div class="ro-tile">
+          <dt><span class="m">Z_{\mathrm{in}}\;[\Omega]</span></dt>
+          <dd id="readZin" class="mono ro-sm">50.0+j0.0</dd>
+        </div>
+        <div class="ro-tile">
+          <dt><span class="m">\bar z_{\mathrm{in}}</span></dt>
+          <dd id="readZinNorm" class="mono ro-sm">1.00+j0.00</dd>
+        </div>
+      </dl>
 
       <div class="vna-panel rounded-2xl p-4 sm:p-5 flex flex-col">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
@@ -743,6 +861,7 @@
 
         <div class="vna-screen rounded-xl relative w-full flex items-center justify-center overflow-hidden h-[300px] md:h-[320px] xl:h-[340px]">
           <canvas id="smithCanvas" class="w-full h-full block" role="img" aria-label="דיאגרמת סמית' עם נקודת העומס, נקודת הכניסה ומסלול התיאום"></canvas>
+          <canvas id="smithFx" class="absolute inset-0 w-full h-full pointer-events-none" aria-hidden="true"></canvas>
 
           <div class="absolute bottom-2.5 right-2.5 bg-black/60 backdrop-blur-sm border border-white/[0.07] rounded-lg px-2.5 py-1.5 text-[11px] text-slate-300 flex flex-wrap gap-x-3 gap-y-1 pointer-events-none max-w-[65%]">
             <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full inline-block" style="background:var(--t-load)"></span><span class="m">Z_L</span></span>
@@ -940,7 +1059,7 @@
         steps: [
           {
             title: 'מעבר ל-Y',
-            text: 'במקביל מחברים אדמיטנסים. סיבוב `180^\\circ`: `\\bar z_L = 1.2-j1.6 \;\\to\; \\bar y_L = 0.3+j0.4`.',
+            text: 'במקביל מחברים אדמיטנסים. סיבוב `180^\\circ`: `\\bar z_L = 1.2-j1.6 \\;\\to\\; \\bar y_L = 0.3+j0.4`.',
             apply: () => { state.m2.d = 0; state.m2.l = 0.25; state.m2.stubType = 'short'; state.freqRatio = 1; setChartMode(true); }
           },
           {
@@ -2285,9 +2404,9 @@
           </label>`;
         panel.innerHTML = `
           <div class="grid grid-cols-3 gap-2">
-            ${numField('m4_RL', tex('R_L\;[\\Omega]'), state.m4.RL.toFixed(1), 0, 500, 1)}
-            ${numField('m4_XL', tex('X_L\;[\\Omega]'), state.m4.XL.toFixed(1), -500, 500, 1)}
-            ${numField('m4_Z0', tex('Z_0\;[\\Omega]'), state.m4.Z0, 10, 200, 5)}
+            ${numField('m4_RL', tex('R_L\\;[\\Omega]'), state.m4.RL.toFixed(1), 0, 500, 1)}
+            ${numField('m4_XL', tex('X_L\\;[\\Omega]'), state.m4.XL.toFixed(1), -500, 500, 1)}
+            ${numField('m4_Z0', tex('Z_0\\;[\\Omega]'), state.m4.Z0, 10, 200, 5)}
           </div>
           <label class="flex items-center justify-between bg-[#1c1d21] px-3 py-2.5 min-h-[44px] rounded-xl border border-white/[0.07] text-sm cursor-pointer">
             <span class="text-slate-200">קו עם הפסדים</span>
@@ -2377,7 +2496,8 @@
 
     function stepTween(now) {
       if (!tween) return;
-      const t = Math.min(1, (now - tween.start) / TWEEN_MS);
+      // Same clock as tween.start: a rAF timestamp can precede it and run the easing backwards
+      const t = Math.max(0, Math.min(1, (performance.now() - tween.start) / TWEEN_MS));
       const e = easeInOutCubic(t);
       for (const k in tween.to) {
         state[tween.key][k] = tween.from[k] + (tween.to[k] - tween.from[k]) * e;
@@ -2427,8 +2547,13 @@
       // Stub missions (2 & 3) default to Y, the others to Z
       setChartMode(num === 2 || num === 3);
       buildControlsPanel();
-      replay(document.getElementById('missionCard'));
-      replay(document.getElementById('controlsPanel'));
+      placeThumb(document.getElementById('missionRail'));
+      realSig = '';
+      ['missionCard', 'controlsPanel', 'realCard'].forEach((id, i) => {
+        const el = document.getElementById(id);
+        el.style.animationDelay = `${i * 70}ms`;
+        replay(el);
+      });
     }
 
     function showGuidedStep(idx) {
@@ -2548,9 +2673,9 @@
     const briefingModal = document.getElementById('briefingModal');
     const completionModal = document.getElementById('completionModal');
     completionModal.inert = true;
-    const closeBriefing = () => closeModal(briefingModal);
+    const closeBriefing = () => { closeModal(briefingModal); enterStage(); };
 
-    document.getElementById('openBriefingBtn').addEventListener('click', () => openModal(briefingModal, 'startSilentBtn'));
+    document.getElementById('openBriefingBtn').addEventListener('click', () => { openModal(briefingModal, 'startSilentBtn'); revealWords(document.getElementById('briefingTitle')); });
     document.getElementById('closeBriefingTopBtn').addEventListener('click', closeBriefing);
     document.getElementById('startSilentBtn').addEventListener('click', closeBriefing);
     document.getElementById('startWithAudioBtn').addEventListener('click', () => {
@@ -2622,12 +2747,13 @@
       state.completedMissions.add(missionNum);
       const checkEl = document.getElementById('check-m' + missionNum);
       if (checkEl) { checkEl.classList.remove('hidden'); replay(checkEl, 'check-pop'); }
+      spawnBurst(document.querySelector(`.tab-btn[data-mission="${missionNum}"]`));
       const count = state.completedMissions.size;
       const progBadge = document.getElementById('missionProgressBadge');
       if (progBadge) {
         progBadge.textContent = `${count}/4`;
         if (count === 4) {
-          progBadge.className = 'mono text-[11px] text-[#30d158]';
+          progBadge.classList.add('done');
         }
       }
       if (count === 4 && !state.completionModalShown) {
@@ -2711,12 +2837,14 @@
           lossHides ? tex('\\Gamma') + ' נמוך בגלל הפסדים, לא תיאום' :
           'יעד: ' + tex('|\\Gamma_{\\mathrm{in}}| < 0.05');
         if (matched) {
+          fx.matchBorn = performance.now() / 1000;
           replay(badge, 'pulse-emerald');
           scene.rings.push({ born: scene.t, strength: 1, burst: true }); // the antenna lights up once
         }
         lastStatusKey = statusKey;
       }
       document.getElementById('readGammaMag').style.color = matched ? 'var(--ok)' : '';
+      updateAmbient(res.gMag, matched);
       wasMatched = matched;
 
       const loadWasMismatched = state.mission !== 4 || C.abs(res.gammaLoad) > 0.2;
@@ -2741,6 +2869,295 @@
       document.getElementById('bwLegend').classList.toggle('hidden',
         !(state.mission === 3 && state.m3.preset === 'solvable' && Math.abs(state.m3.d - 0.125) < 0.005));
     }
+
+
+    // =========================================================================
+    // 7. STAGE: SEGMENTED THUMBS, ENTRANCE, AMBIENT LIGHT, EFFECTS
+    // =========================================================================
+    // A segmented control's white thumb slides under its active button.
+    function placeThumb(seg) {
+      if (!seg) return;
+      const thumb = seg.querySelector('.seg-thumb');
+      const on = seg.querySelector('button.active');
+      if (!thumb || !on) return;
+      thumb.style.width = on.offsetWidth + 'px';
+      thumb.style.transform = `translateX(${on.offsetLeft}px)`;
+      if (seg.id === 'missionRail' && seg.scrollWidth > seg.clientWidth) {
+        on.scrollIntoView({ block: 'nearest', inline: 'center', behavior: reduceMotion.matches ? 'auto' : 'smooth' });
+      }
+    }
+    const segRO = new ResizeObserver((entries) => entries.forEach((e) => placeThumb(e.target)));
+    document.querySelectorAll('.seg').forEach((seg) => segRO.observe(seg));
+
+    // Headline words rise one after another
+    function revealWords(el) {
+      if (!el) return;
+      if (!el.dataset.split) {
+        el.dataset.split = '1';
+        el.innerHTML = el.textContent.trim().split(/\s+/)
+          .map((w, i) => `<span class="w"><span class="wi" style="--i:${i}">${escHTML(w)}</span></span>`).join(' ');
+      }
+      el.classList.remove('words-in');
+      void el.offsetWidth;
+      el.classList.add('words-in');
+    }
+
+    // The lab rises into place the first time the briefing closes
+    let stageEntered = false;
+    function enterStage() {
+      if (stageEntered) return;
+      stageEntered = true;
+      const items = [
+        document.getElementById('topBar'),
+        document.getElementById('readouts'),
+        ...document.querySelectorAll('#stage > section > div'),
+        ...document.querySelectorAll('#stage > aside > div'),
+      ];
+      items.forEach((el, i) => {
+        if (!el) return;
+        el.style.setProperty('--d', `${i * 75}ms`);
+        el.classList.add('rise');
+        el.addEventListener('animationend', () => el.classList.remove('rise'), { once: true });
+      });
+      document.getElementById('topBar').classList.remove('pre-enter');
+      document.getElementById('stage').classList.remove('pre-enter');
+      requestAnimationFrame(() => document.querySelectorAll('.seg').forEach(placeThumb));
+    }
+
+    // Ambient light follows the reflection: warm while it reflects, green once matched
+    const ambientEl = document.getElementById('ambient');
+    let lastMis = -1;
+    function updateAmbient(gMag, matched) {
+      const mis = Math.min(1, gMag / 0.5);
+      if (Math.abs(mis - lastMis) > 0.01) { ambientEl.style.setProperty('--mis', mis.toFixed(3)); lastMis = mis; }
+      ambientEl.style.setProperty('--okv', matched ? '1' : '0');
+      document.getElementById('readGammaTile').classList.toggle('lit', matched);
+    }
+
+    // Smith chart overlay: a halo on Z_in that grows with |Γ|, a shockwave and lock-on brackets at a match
+    const fx = { matchBorn: -10, lock: 0 };
+    function renderSmithFx(res, t, dt) {
+      const el = document.getElementById('smithFx');
+      const { ctx, w, h } = setupCanvas(el);
+      ctx.clearRect(0, 0, w, h);
+      const { cx, cy, R } = smithGeo;
+      const g = C.mul(res.gammaIn, C.fromPolar(1, state.zyAnimProgress * Math.PI));
+      const px = cx + g.re * R, py = cy - g.im * R;
+      const matched = res.gMag < 0.05 && !res.lossy;
+      const still = reduceMotion.matches;
+
+      // Halo: reflected "energy" around the input point
+      const pulse = still ? 0.6 : 0.5 + 0.5 * Math.sin(t * 4.4);
+      const rad = 8 + (5 + 30 * res.gMag) * (0.55 + 0.45 * pulse);
+      const col = matched ? '48, 209, 88' : '255, 106, 193';
+      const grad = ctx.createRadialGradient(px, py, 2, px, py, rad);
+      grad.addColorStop(0, `rgba(${col}, ${0.55 * (0.6 + 0.4 * pulse)})`);
+      grad.addColorStop(1, `rgba(${col}, 0)`);
+      ctx.fillStyle = grad;
+      ctx.beginPath(); ctx.arc(px, py, rad, 0, Math.PI * 2); ctx.fill();
+
+      // Shockwave from the center the moment the match lands
+      const age = t - fx.matchBorn;
+      if (!still && age >= 0 && age < 1.8) {
+        for (let k = 0; k < 3; k++) {
+          const a = age - k * 0.16;
+          if (a <= 0) continue;
+          const pr = Math.min(1, a / 1.2);
+          const e = 1 - Math.pow(1 - pr, 3);
+          ctx.strokeStyle = `rgba(48, 209, 88, ${0.85 * Math.pow(1 - pr, 2)})`;
+          ctx.lineWidth = 2.6 * (1 - pr) + 0.6;
+          ctx.beginPath(); ctx.arc(cx, cy, 6 + e * R * 1.08, 0, Math.PI * 2); ctx.stroke();
+        }
+        if (age < 0.35) { // flash
+          const fl = ctx.createRadialGradient(cx, cy, 0, cx, cy, R * 0.5);
+          fl.addColorStop(0, `rgba(180, 255, 200, ${0.35 * (1 - age / 0.35)})`);
+          fl.addColorStop(1, 'rgba(48, 209, 88, 0)');
+          ctx.fillStyle = fl;
+          ctx.beginPath(); ctx.arc(cx, cy, R * 0.5, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+
+      // Lock-on brackets close in on the center and stay while matched
+      fx.lock += ((matched ? 1 : 0) - fx.lock) * (still ? 1 : Math.min(1, dt * 7));
+      if (fx.lock > 0.01) {
+        const e = 1 - Math.pow(1 - fx.lock, 3);
+        const sz = 40 - 24 * e, arm = 7;
+        ctx.strokeStyle = `rgba(48, 209, 88, ${0.95 * fx.lock})`;
+        ctx.lineWidth = 2;
+        ctx.lineCap = 'round';
+        [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([sx, sy]) => {
+          const x = cx + sx * sz, y = cy + sy * sz;
+          ctx.beginPath();
+          ctx.moveTo(x - sx * arm, y); ctx.lineTo(x, y); ctx.lineTo(x, y - sy * arm);
+          ctx.stroke();
+        });
+      }
+    }
+
+    // Mission complete: confetti from the mission's tab
+    const fxCanvas = document.getElementById('fxCanvas');
+    const burst = { parts: [], dirty: false };
+    function spawnBurst(el) {
+      if (!el || reduceMotion.matches) return;
+      const r = el.getBoundingClientRect();
+      const x = r.left + r.width / 2, y = r.top + r.height / 2;
+      const cols = ['#30d158', '#f5f5f7', '#5ac8fa', '#ffb340', '#bf8cff', '#ff6ac1'];
+      for (let i = 0; i < 110; i++) {
+        const a = Math.PI * (0.15 + 0.7 * Math.random()) + (Math.random() < 0.5 ? 0 : 0);
+        const sp = 260 + Math.random() * 620;
+        burst.parts.push({
+          x, y, vx: Math.cos(a) * sp * (Math.random() < 0.5 ? -1 : 1), vy: Math.sin(a) * sp * 0.55 + 60,
+          life: 0, max: 1.3 + Math.random() * 1.1, w: 4 + Math.random() * 5, h: 2 + Math.random() * 3,
+          rot: Math.random() * 6.28, vr: (Math.random() - 0.5) * 14, c: cols[i % cols.length],
+        });
+      }
+    }
+    function renderBurst(dt) {
+      if (!burst.parts.length && !burst.dirty) return;
+      const dpr = window.devicePixelRatio || 1;
+      const W = window.innerWidth, H = window.innerHeight;
+      if (fxCanvas.width !== Math.floor(W * dpr) || fxCanvas.height !== Math.floor(H * dpr)) {
+        fxCanvas.width = Math.floor(W * dpr); fxCanvas.height = Math.floor(H * dpr);
+      }
+      const ctx = fxCanvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, W, H);
+      burst.dirty = burst.parts.length > 0;
+      burst.parts = burst.parts.filter((p) => (p.life += dt) < p.max);
+      burst.parts.forEach((p) => {
+        p.vy += 900 * dt; p.vx *= 1 - 1.4 * dt; p.vy *= 1 - 0.6 * dt;
+        p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt;
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, 2.5 * (1 - p.life / p.max));
+        ctx.translate(p.x, p.y); ctx.rotate(p.rot);
+        ctx.fillStyle = p.c;
+        ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h * Math.abs(Math.cos(p.rot * 1.7)) + 0.6);
+        ctx.restore();
+      });
+    }
+
+    // =========================================================================
+    // 8. REAL WORLD: COPPER LENGTHS, PART VALUES AND WATTS
+    // =========================================================================
+    const RW = { f: 2.4e9, medium: 'pcb' };
+    const PCB = { er: 4.4, h: 1.6 };   // FR-4, 1.6 mm board
+    const COAX_VF = 0.66;               // RG-58, solid PE
+    const realApp = {
+      1: 'שנאי רבע גל נפוץ בהזנת אנטנות פאץ\' ובמחלקי הספק מסוג Wilkinson. על PCB הוא פשוט קטע מסלול ברוחב אחר.',
+      2: 'גדם על PCB הוא תיאום "בחינם": בלי רכיבים, רק נחושת. נפוץ בכניסה של מגברי LNA ובהזנת אנטנות.',
+      3: 'טיונרים בעלי שני גדמים מכווננים משמשים במעבדות RF למדידות load-pull ולכיול עומסים.',
+      4: 'רשת L מסלילים וקבלי SMD (0402) יושבת בכל טלפון ומודול Wi-Fi, בין שבב הרדיו לאנטנה.',
+      '4L': 'כבל ארוך לאנטנה על תורן: מד ה-VSWR במשדר מראה תיאום טוב, אבל חלק גדול מההספק נשאר בכבל כחום.',
+    };
+    // Microstrip synthesis (Hammerstad): width and effective permittivity for a given Z0
+    function microstrip(Z0) {
+      const er = PCB.er;
+      const A = (Z0 / 60) * Math.sqrt((er + 1) / 2) + ((er - 1) / (er + 1)) * (0.23 + 0.11 / er);
+      let wd = (8 * Math.exp(A)) / (Math.exp(2 * A) - 2);
+      if (wd > 2) {
+        const B = (377 * Math.PI) / (2 * Z0 * Math.sqrt(er));
+        wd = (2 / Math.PI) * (B - 1 - Math.log(2 * B - 1) + ((er - 1) / (2 * er)) * (Math.log(B - 1) + 0.39 - 0.61 / er));
+      }
+      const eeff = (er + 1) / 2 + (er - 1) / 2 / Math.sqrt(1 + 12 / wd);
+      return { w: wd * PCB.h, eeff };
+    }
+    const eeffOf = (Z0) => (RW.medium === 'pcb' ? microstrip(Z0).eeff : 1 / (COAX_VF * COAX_VF));
+    const lam0mm = () => 299792458e3 / RW.f;
+    const lenMM = (lenLambda, Z0) => (lenLambda * lam0mm()) / Math.sqrt(eeffOf(Z0));
+    const fmtMM = (v) => `${v >= 100 ? v.toFixed(0) : v.toFixed(1)} mm`;
+    function e12(v) {
+      const S = [1, 1.2, 1.5, 1.8, 2.2, 2.7, 3.3, 3.9, 4.7, 5.6, 6.8, 8.2, 10];
+      const dec = Math.pow(10, Math.floor(Math.log10(v)));
+      const m = v / dec;
+      let best = S[0];
+      S.forEach((x) => { if (Math.abs(Math.log(x / m)) < Math.abs(Math.log(best / m))) best = x; });
+      return best * dec;
+    }
+    const fmtC = (F) => (F < 1e-9 ? `${(F * 1e12).toPrecision(3)} pF` : `${(F * 1e9).toPrecision(3)} nF`);
+    const fmtL = (H) => (H < 1e-6 ? `${(H * 1e9).toPrecision(3)} nH` : `${(H * 1e6).toPrecision(3)} µH`);
+    // A normalized reactance or susceptance as a real part
+    function part(kind, val, Z0) {
+      const w = 2 * Math.PI * RW.f;
+      if (Math.abs(val) < 0.005) return { v: 'ללא רכיב', s: '' };
+      let F, isC;
+      if (kind === 'shunt') { isC = val > 0; F = isC ? val / (w * Z0) : Z0 / (w * -val); }
+      else { isC = val < 0; F = isC ? 1 / (w * -val * Z0) : (val * Z0) / w; }
+      const near = e12(F);
+      return { v: `${isC ? 'קבל' : 'סליל'} <span class="mono">${isC ? fmtC(F) : fmtL(F)}</span>`, s: `הערך התקני הקרוב (E12): <span class="mono">${isC ? fmtC(near) : fmtL(near)}</span>` };
+    }
+    const row = (label, value, sub = '') => `<div class="rt-row"><dt>${label}</dt><dd>${value}${sub ? `<small>${sub}</small>` : ''}</dd></div>`;
+    const mmVal = (lenLambda, Z0) => `<span class="mono">${fmtMM(lenMM(lenLambda, Z0))}</span>`;
+    const widthSub = (Z0) => (RW.medium === 'pcb' ? `רוחב מסלול <span class="mono">${microstrip(Z0).w.toFixed(2)} mm</span>` : '');
+
+    function realRows() {
+      const m = state.mission;
+      const lamG = (Z0) => row(`אורך גל בקו ${tex('\\lambda_g')}`, `<span class="mono">${fmtMM(lam0mm() / Math.sqrt(eeffOf(Z0)))}</span>`, widthSub(Z0) ? `${widthSub(Z0)} (${tex(Z0 + '\\,\\Omega')})` : '');
+      if (m === 1) {
+        const { l3, Z02 } = state.m1;
+        return lamG(75)
+          + row(`קטע ${tex('l_3')} · ${tex('25\\,\\Omega')}`, mmVal(l3, 25), widthSub(25))
+          + row(`שנאי ${tex('\\lambda/4')} · ${tex(Z02.toFixed(1) + '\\,\\Omega')}`, mmVal(0.25, Z02), widthSub(Z02));
+      }
+      if (m === 2) {
+        const { d, l, stubType } = state.m2;
+        return lamG(50)
+          + row(`מרחק ${tex('d')} מהאנטנה`, mmVal(d, 50))
+          + row(`גדם ${stubType === 'short' ? 'מקוצר (ויה לאדמה)' : 'פתוח'} ${tex('l')}`, mmVal(l, 50));
+      }
+      if (m === 3) {
+        const { d, l1, l2 } = state.m3;
+        return lamG(50)
+          + row(`גדם 1 ${tex('l_1')}`, mmVal(l1, 50))
+          + row(`מרווח ${tex('d')}`, mmVal(d, 50))
+          + row(`גדם 2 ${tex('l_2')}`, mmVal(l2, 50));
+      }
+      const { Z0, bp, xs, lossy, alphaL, lineLen } = state.m4;
+      if (lossy) {
+        const dB = 8.686 * alphaL;
+        return row(`אורך הכבל`, mmVal(lineLen, Z0))
+          + row(`ניחות בכל כיוון`, `<span class="mono">${dB.toFixed(1)} dB</span>`, `הלוך וחזור: <span class="mono">${(2 * dB).toFixed(1)} dB</span>`);
+      }
+      const sh = part('shunt', bp, Z0), se = part('series', xs, Z0);
+      return row(`במקביל ${tex('b_p = ' + bp.toFixed(2))}`, sh.v, sh.s)
+        + row(`בטור ${tex('x_s = ' + xs.toFixed(2))}`, se.v, se.s);
+    }
+
+    let realSig = '';
+    function updateReal(res) {
+      const refl = Math.min(1, res.gMag * res.gMag);
+      const load = Math.max(0, Math.min(1, res.eff / 100));
+      const heat = Math.max(0, 1 - refl - load);
+      const sig = [state.mission, JSON.stringify(state['m' + state.mission]), RW.f, RW.medium, load.toFixed(3), refl.toFixed(3)].join('|');
+      if (sig === realSig) return;
+      realSig = sig;
+      document.getElementById('pwLoad').style.width = (load * 100).toFixed(1) + '%';
+      document.getElementById('pwHeat').style.width = (heat * 100).toFixed(1) + '%';
+      document.getElementById('pwRefl').style.width = (refl * 100).toFixed(1) + '%';
+      const mW = (x) => `${Math.round(x * 1000)} mW`;
+      document.getElementById('pwLoadV').textContent = mW(load);
+      document.getElementById('pwHeatV').textContent = mW(heat);
+      document.getElementById('pwReflV').textContent = mW(refl);
+      document.getElementById('pwHeadline').textContent = load > 0.995 ? 'כל ההספק מגיע לאנטנה' : `${Math.round(load * 100)}% מגיעים לאנטנה`;
+      const lossyM4 = state.mission === 4 && state.m4.lossy;
+      document.getElementById('realApp').textContent = realApp[lossyM4 ? '4L' : state.mission];
+      document.getElementById('realMedLabel').textContent = RW.medium === 'pcb' ? `FR-4 · εr ${PCB.er} · ${PCB.h} mm` : `RG-58 · VF ${COAX_VF}`;
+      document.getElementById('realTable').innerHTML = realRows();
+    }
+
+    function bindSeg(id, onPick) {
+      const seg = document.getElementById(id);
+      seg.querySelectorAll('button').forEach((b) => {
+        b.setAttribute('aria-checked', b.classList.contains('active'));
+        b.addEventListener('click', () => {
+          seg.querySelectorAll('button').forEach((x) => { x.classList.toggle('active', x === b); x.setAttribute('aria-checked', x === b); });
+          placeThumb(seg);
+          onPick(b);
+          realSig = '';
+        });
+      });
+    }
+    bindSeg('freqSeg', (b) => { RW.f = parseFloat(b.dataset.f); });
+    bindSeg('medSeg', (b) => { RW.medium = b.dataset.med; });
 
     let lastFrame = 0;
     let smithSig = '', bwSig = '';
@@ -2775,6 +3192,9 @@
 
       renderLineScene(res);
       renderAudioVis(res);
+      renderSmithFx(res, now / 1000, dt);
+      renderBurst(dt);
+      updateReal(res);
 
       requestAnimationFrame(animate);
     }
@@ -2827,7 +3247,9 @@
 
     window.onload = function () {
       renderMath();
+      revealWords(document.getElementById('briefingTitle'));
       selectMission(1);
+      document.querySelectorAll('.seg').forEach(placeThumb);
       document.getElementById('startSilentBtn').focus({ preventScroll: true });
       requestAnimationFrame(animate);
     };
