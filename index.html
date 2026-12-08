@@ -397,6 +397,15 @@
     .power-legend span { display: inline-flex; align-items: center; gap: 7px; }
     .power-legend b { font-family: var(--f-num); color: var(--ink); }
     .power-legend .sw { width: 10px; height: 10px; border-radius: 3px; }
+    /* The signal as it sounds: a clean tone when matched, noise and echo growing with |Γ|² */
+    .sig { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; }
+    .sig-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; font-size: 13.5px; color: var(--ink-2); }
+    .sig-head b { font-weight: 700; color: var(--ink); }
+    .sig-state { font-weight: 600; font-size: 12.5px; padding: 1px 9px; border-radius: 999px; background: var(--sunk); color: var(--ink-2); }
+    .sig-state.ok { background: var(--ok-bg); color: var(--ok); }
+    .sig-state.bad { background: var(--bad-bg); color: var(--bad); }
+    .sig-box { height: 48px; border-radius: var(--r-sm); background: var(--surface-2); overflow: hidden; }
+    .sig-box canvas { width: 100%; height: 100%; }
 
     /* ---------- Advanced ---------- */
     .adv-card { padding: 0; overflow: hidden; }
@@ -730,6 +739,13 @@
               <span id="pwHeatLbl" hidden><i class="sw" style="background:var(--bad)"></i>נבלע כחום בכבל <b id="pwHeatVal">0%</b></span>
               <span><i class="sw" style="background:var(--load)"></i>חזר כהד <b id="pwRefVal">0%</b></span>
             </div>
+          </div>
+          <div class="sig">
+            <div class="sig-head">
+              <span><b>האות כפי שהוא נשמע</b> · הרעש גדל עם ההספק שחוזר</span>
+              <span id="sigState" class="sig-state">נקי</span>
+            </div>
+            <div class="sig-box"><canvas id="audioVisCanvas" role="img" aria-label="צורת האות: גל נקי בתיאום, רועש כשיש החזרה"></canvas></div>
           </div>
         </section>
 
@@ -3726,6 +3742,45 @@
       });
     })();
 
+    // --- The signal as it sounds (same mix as the synth: clean tone falls and noise rises with |Γ|²) ---
+    let sigKey = '';
+    function renderAudioVis(res) {
+      const canvas = $('audioVisCanvas');
+      const { ctx, w, h } = setupCanvas(canvas);
+      ctx.clearRect(0, 0, w, h);
+      const midY = h / 2;
+      const g2 = res.gMag * res.gMag;
+      const matched = res.gMag < 0.05 && !res.lossy;
+      const still = reduceMotion.matches;
+      ctx.strokeStyle = ink(0.1);
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(0, midY); ctx.lineTo(w, midY); ctx.stroke();
+      ctx.strokeStyle = matched ? TR.ok : res.gMag < 0.35 ? TR.ink : TR.bad;
+      ctx.lineWidth = 1.8;
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      const steps = Math.max(80, Math.min(240, Math.round(w / 3)));
+      // Deterministic noise (a hash of position and time), frozen when motion is reduced
+      const tick = still ? 0 : Math.floor(state.wavePhase * 9);
+      const rnd = (i) => { const x = Math.sin(i * 12.9898 + tick * 78.233) * 43758.5453; return (x - Math.floor(x)) * 2 - 1; };
+      for (let i = 0; i <= steps; i++) {
+        const u = i / steps;
+        const clean = Math.sin(u * Math.PI * 14 + state.wavePhase * 1.8) * (1 - g2 * 0.5) * (h * 0.3);
+        const noise = rnd(i) * g2 * (h * 0.4);
+        const y = midY + clean + noise;
+        if (i === 0) ctx.moveTo(u * w, y); else ctx.lineTo(u * w, y);
+      }
+      ctx.stroke();
+      const key = matched ? 'ok' : res.gMag < 0.35 ? 'mid' : 'bad';
+      if (key !== sigKey) {
+        sigKey = key;
+        const el = $('sigState');
+        el.textContent = key === 'ok' ? 'נקי' : key === 'mid' ? 'קצת רעש' : 'רועש';
+        el.classList.toggle('ok', key === 'ok');
+        el.classList.toggle('bad', key === 'bad');
+      }
+    }
+
     // =========================================================================
     // 10. MAIN ANIMATION & RENDER LOOP
     // =========================================================================
@@ -3761,6 +3816,7 @@
 
       renderLineScene(res);
       renderSmithFx(res, now / 1000, dt);
+      renderAudioVis(res);
       requestAnimationFrame(animate);
     }
 
